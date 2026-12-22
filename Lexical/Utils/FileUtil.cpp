@@ -1,7 +1,7 @@
 #include "FileUtil.h"
 
 std::string FileUtil::getRoamingStatePath() {
-	static std::string RoamingStatePath = (getenv("AppData") + std::string("\\..\\Local\\Packages\\Microsoft.MinecraftUWP_8wekyb3d8bbwe\\RoamingState\\"));
+	static std::string RoamingStatePath = (std::string(getenv("AppData")) + "\\Minecraft Bedrock\\");
 	return RoamingStatePath;
 }
 
@@ -11,6 +11,7 @@ std::string FileUtil::getClientPath() {
 }
 
 #include <windows.h>
+#include <mmsystem.h>
 #include <thread>
 #include <iostream>
 #pragma comment(lib, "winmm.lib")   

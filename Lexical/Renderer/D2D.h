@@ -15,6 +15,7 @@ namespace D2D {
 	extern float deltaTime;
 
 	void NewFrame(IDXGISwapChain3* swapChain, ID3D11Device* d3d11Device, float fxdpi);
+	void NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, ID3D12CommandQueue* commandQueue, float fxdpi);
 	void EndFrame();
 	void Render();
 	void Clean();

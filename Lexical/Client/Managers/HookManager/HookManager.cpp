@@ -64,9 +64,9 @@ void HookManager::init() {
 		RequestHook<ActorLerpMotionHook>(PlayerVTable, 24);
 		RequestHook<ActorNormalTickHook>(PlayerVTable, 26);
 		RequestHook<ActorIsOnFireHook>(PlayerVTable, 51);
-		RequestHook<ActorSwingHook>(PlayerVTable, 117);
+		RequestHook<ActorSwingHook>(PlayerVTable, 0x6D); // 1.26.70.3 (was 117)
 		RequestHook<ActorSetRotHook>("4C 8B DC 49 89 73 10 49 89 7B 20 55 49 8D 6B A1 48 81 EC ? ? ? ? 48 8B");
-		RequestHook<MobSwingDurationHook>("48 89 5C 24 ? 57 48 83 EC 20 48 8B 15 ? ? ? ? 48 8B F9 33 DB");
+		RequestHook<MobSwingDurationHook>("56 57 53 48 83 EC 20 89 D3 48 89 CE BA 03 00 00 00"); // 1.26.70.3 IDA verified
 		RequestHook<PlayerSlowDownHook>("40 53 48 83 EC 30 48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 ? 48 8B DA 4D 85 C0 74 5D");
 	}
 
@@ -85,7 +85,11 @@ void HookManager::init() {
 		RequestHook<LevelTickHook>(LevelVTable, 99);
 	}
 
-	if (kiero::init(kiero::RenderType::D3D12) == kiero::Status::Success) {
+	if (Addresses::bgfx_d3d12_flip != 0) {
+		// 1.26.70.3: bgfx on D3D12 (no dummy device needed)
+		RequestHook<BgfxFlipHook>(Addresses::bgfx_d3d12_flip);
+	}
+	else if (kiero::init(kiero::RenderType::D3D12) == kiero::Status::Success) {
 		uintptr_t** methodsTable = (uintptr_t**)kiero::getMethodsTable();
 		RequestHook<PresentHook>(methodsTable, 140);
 		RequestHook<ResizeBuffersHook>(methodsTable, 145);
@@ -99,7 +103,8 @@ void HookManager::init() {
 		return;
 	}
 
-	if (!getHook<ClientInstanceUpdateHook>()->enableHook()) {
+	auto* ciHook = getHook<ClientInstanceUpdateHook>();
+	if (!ciHook || !ciHook->enableHook()) {
 		return;
 	}
 

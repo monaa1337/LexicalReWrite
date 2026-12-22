@@ -2,21 +2,31 @@
 #include "Client/Client.h"
 #include "Renderer/D2D.h"
 #include "Renderer/MCR.h"
-#include "winrt/Windows.UI.Core.h"
-#include "winrt/windows.system.h"
-#include <winrt/Windows.UI.Notifications.h>
-#include <winrt/Windows.Data.Xml.Dom.h>
-#include "winrt/windows.applicationmodel.core.h"
-#include "winrt/Windows.UI.ViewManagement.h"
-#include "winrt/Windows.Foundation.h"
+#ifdef _DEBUG
+#include <cstdio>
+#endif
 
 void setWindowTitle(const std::wstring& title) {
-    winrt::Windows::ApplicationModel::Core::CoreApplication::MainView().CoreWindow().DispatcherQueue().TryEnqueue([title]() {
-        winrt::Windows::UI::ViewManagement::ApplicationView::GetForCurrentView().Title(title);
-        });
+    HWND hwnd = FindWindowW(L"Bedrock", nullptr);
+    if (!hwnd) {
+        hwnd = FindWindowW(nullptr, L"Minecraft");
+    }
+    if (hwnd) {
+        SetWindowTextW(hwnd, title.empty() ? L"Minecraft" : title.c_str());
+    }
 }
 
 DWORD WINAPI initClient(LPVOID lpParameter) {
+#ifdef _DEBUG
+    AllocConsole();
+    FILE* fOut = nullptr;
+    FILE* fErr = nullptr;
+    FILE* fIn = nullptr;
+    freopen_s(&fOut, "CONOUT$", "w", stdout);
+    freopen_s(&fErr, "CONOUT$", "w", stderr);
+    freopen_s(&fIn, "CONIN$", "r", stdin);
+    SetConsoleTitleA("Lexical Debug");
+#endif
     setWindowTitle(L"");
 
     Client::init();
@@ -29,6 +39,10 @@ DWORD WINAPI initClient(LPVOID lpParameter) {
     }
 
     Sleep(25);
+
+#ifdef _DEBUG
+    FreeConsole();
+#endif
 
     FreeLibraryAndExitThread((HMODULE)lpParameter, 1);
 }

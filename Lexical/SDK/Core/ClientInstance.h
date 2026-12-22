@@ -79,20 +79,20 @@ class ClientInstance {
 public:
 	CLASS_MEMBER(MinecraftGame*, mcGame, 0xC8); // "textures/ui/pointer" -> xrefs first function -> xref second line -> what acces to that vtable -> what acces to a2
 	CLASS_MEMBER(Minecraft*, minecraft, 0xD0);
-	CLASS_MEMBER(GuiData*, guiData, 0x558);	// "ui_invert_overlay" -> xrefs first function -> continue xrefs -> continue xrefs -> offset below!
+	CLASS_MEMBER(GuiData*, guiData, 0x668);	// 1.26.70.3 confirmed (vfunc 0x13A)
 public:
 	ClientHMDState* getHMDState() {
 		// Offset: 48 8d 8e ? ? ? ? 48 8b d6 e8 ? ? ? ? 90 48 8d 8e ? ? ? ? e8 + 3
 		return reinterpret_cast<ClientHMDState*>((uintptr_t)this + 0x5A8);
 	}
 	BlockSource* getRegion() {
-		// getLocalPlayer index - 1
-		return MemoryUtil::CallVFunc<28, BlockSource*>(this);
+		// 1.26.70.3: ClientInstance::getRegion vfunc 0x0C (was 0x1D/28)
+		return MemoryUtil::CallVFunc<0x0C, BlockSource*>(this);
 	}
 
 	LocalPlayer* getLocalPlayer() {
-		// IDA: search for string "variable.player_x_rotation" -> xrefs first function -> find what access to a3
-		return MemoryUtil::CallVFunc<29, LocalPlayer*>(this);
+		// 1.26.70.3: ClientInstance::getLocalPlayer vfunc 0x0D (was 0x1E/29)
+		return MemoryUtil::CallVFunc<0x0D, LocalPlayer*>(this);
 	}
 
 	void playUI(std::string str, float a1, float a2)
@@ -153,12 +153,12 @@ public:
 	}
 
 	void grabMouse() {
-		// IDA: search for string "#hotbar_size_y" -> xrefs first function -> vtable of a1 -> the function that below the second "_guard_check_icall_nop" -> idk lol
-		MemoryUtil::CallVFunc<332, void>(this);
+		// 1.26.70.3: ClientInstance::grabCursor vfunc 280
+		MemoryUtil::CallVFunc<280, void>(this);
 	}
 
 	void releasebMouse() {
-		// grabMouse index + 1
-		MemoryUtil::CallVFunc<333, void>(this);
+		// 1.26.70.3: ClientInstance::releaseCursor vfunc 281
+		MemoryUtil::CallVFunc<281, void>(this);
 	}
 };

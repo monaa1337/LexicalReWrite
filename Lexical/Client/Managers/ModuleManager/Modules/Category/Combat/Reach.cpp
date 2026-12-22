@@ -23,6 +23,8 @@ void Reach::onEnable() {
 void Reach::onNormalTick(LocalPlayer* localPlayer) {
 	if (SurvivalreachPtr == nullptr) {
 		uintptr_t survivalReachSig = MemoryUtil::findSignature("F3 0F ? ? ? ? ? ? 44 0F ? ? 76 ? C6 44 24 64");
+		if (survivalReachSig == 0)
+			return;
 		survivalReachSig += 4;
 		int offset = *reinterpret_cast<int*>(survivalReachSig);
 		SurvivalreachPtr = reinterpret_cast<float*>(survivalReachSig + offset + 4);

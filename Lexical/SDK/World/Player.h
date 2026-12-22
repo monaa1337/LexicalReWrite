@@ -7,7 +7,7 @@
 
 class Player : public Mob {
 public:
-	CLASS_MEMBER(PlayerInventory*, playerInventory, 0x760);
+	CLASS_MEMBER(PlayerInventory*, playerInventory, 0x5F8); // 1.26.70.3 (was 0x5E0 / 0x760)
 	CLASS_MEMBER(GameMode*, gameMode, 0xEC8);
 public:
 	InventoryTransactionManager* getTransactionManager() {

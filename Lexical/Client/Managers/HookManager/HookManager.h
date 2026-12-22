@@ -32,6 +32,8 @@ private:
 
 	template<typename Hook>
 	static void RequestHook(uintptr_t** VTable, int index) {
+		if (!VTable || index < 0)
+			return;
 		RequestHook<Hook>((uintptr_t)VTable[index]);
 	}
 

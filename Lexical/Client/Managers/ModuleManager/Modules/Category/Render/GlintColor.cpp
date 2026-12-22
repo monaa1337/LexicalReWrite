@@ -2,10 +2,15 @@
 
 GlintColor::GlintColor() : Module("GlintColor", "NULL", Category::RENDER) {
 	registerSetting(new ColorSetting("Color", "NULL", &color, color));
-	//glintColorPtr = (mce::Color*)(MemoryUtil::getGameAddress() + 0x57BD6A0);
-
-	uintptr_t movssGlintColor = MemoryUtil::findSignature("F3 0F 10 05 ? ? ? ? 48 8B D7 48 8B");
-	glintColorPtr = (mce::Color*)(movssGlintColor + *(int*)(movssGlintColor + 4));
+	uintptr_t movssGlintColor = MemoryUtil::findSignature("0F 59 0D ? ? ? ? 0F 29 8C 24 90 00 00 00 49 8B 45 00 48 8B 40 08");
+	if (movssGlintColor != 0) {
+		glintColorPtr = (mce::Color*)(movssGlintColor + 7 + *(int*)(movssGlintColor + 3));
+		DWORD oldProtect = 0;
+		VirtualProtect(glintColorPtr, sizeof(mce::Color), PAGE_READWRITE, &oldProtect);
+	}
+	else {
+		glintColorPtr = nullptr;
+	}
 }
 
 void GlintColor::onDisable() {

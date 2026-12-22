@@ -1,5 +1,6 @@
 #include "D2D.h"
 #include <unordered_map>
+#include <vector>
 #include <winrt/base.h>
 #include "../Client/Client.h"
 #include "../SDK/Game.h"
@@ -29,6 +30,15 @@ static std::string currentD2DFont = "Arial";
 static bool isFontItalic = false;
 
 static bool initD2D = false;
+
+// d3d11on12 state (used by 1.26.70.3 bgfx + D3D12 path)
+static ID3D11Device* d3d11On12Device = nullptr;
+static ID3D11DeviceContext* d3d11On12Context = nullptr;
+static ID3D11On12Device* d3d11On12Interface = nullptr;
+static std::vector<ID3D11Resource*> d3d11On12WrappedBackBuffers;
+static std::vector<ID2D1Bitmap1*> d3d11On12Bitmaps;
+static UINT d3d11On12CurrentBuffer = 0;
+static bool isD3D11On12 = false;
 
 template<typename T>
 void SafeRelease(T*& ptr) {
@@ -92,21 +102,127 @@ void D2D::NewFrame(IDXGISwapChain3* swapChain, ID3D11Device* d3d11Device, float 
 		d2dDeviceContext->BeginDraw();
 }
 
+void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, ID3D12CommandQueue* commandQueue, float fxdpi) {
+	if (!swapChain || !d3d12Device || !commandQueue)
+		return;
+
+	if (!initD2D || !isD3D11On12) {
+		Clean();
+
+		UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+		IUnknown* queues[] = { commandQueue };
+		HRESULT hr = D3D11On12CreateDevice(
+			d3d12Device,
+			flags,
+			nullptr,
+			0,
+			queues,
+			1,
+			0,
+			&d3d11On12Device,
+			&d3d11On12Context,
+			nullptr
+		);
+		if (FAILED(hr) || !d3d11On12Device || !d3d11On12Context)
+			return;
+
+		hr = d3d11On12Device->QueryInterface(IID_PPV_ARGS(&d3d11On12Interface));
+		if (FAILED(hr) || !d3d11On12Interface) {
+			Clean();
+			return;
+		}
+
+		hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, &d2dFactory);
+		if (FAILED(hr)) { Clean(); return; }
+
+		hr = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(d2dWriteFactory), reinterpret_cast<IUnknown**>(&d2dWriteFactory));
+		if (FAILED(hr)) { Clean(); return; }
+
+		IDXGIDevice* dxgiDevice = nullptr;
+		hr = d3d11On12Device->QueryInterface(IID_PPV_ARGS(&dxgiDevice));
+		if (FAILED(hr) || !dxgiDevice) { Clean(); return; }
+
+		hr = d2dFactory->CreateDevice(dxgiDevice, &d2dDevice);
+		dxgiDevice->Release();
+		if (FAILED(hr) || !d2dDevice) { Clean(); return; }
+
+		hr = d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &d2dDeviceContext);
+		if (FAILED(hr) || !d2dDeviceContext) { Clean(); return; }
+
+		hr = d2dDeviceContext->CreateEffect(CLSID_D2D1GaussianBlur, &blurEffect);
+		if (FAILED(hr) || !blurEffect) { Clean(); return; }
+		blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
+		blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_GAUSSIANBLUR_OPTIMIZATION_QUALITY);
+
+		DXGI_SWAP_CHAIN_DESC scDesc{};
+		if (FAILED(swapChain->GetDesc(&scDesc))) { Clean(); return; }
+		UINT bufferCount = scDesc.BufferCount;
+		d3d11On12WrappedBackBuffers.resize(bufferCount, nullptr);
+		d3d11On12Bitmaps.resize(bufferCount, nullptr);
+
+		D3D11_RESOURCE_FLAGS d3d11Flags = { D3D11_BIND_RENDER_TARGET };
+		D2D1_BITMAP_PROPERTIES1 bitmapProps = D2D1::BitmapProperties1(
+			D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+			D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_PREMULTIPLIED),
+			fxdpi,
+			fxdpi
+		);
+
+		for (UINT i = 0; i < bufferCount; i++) {
+			ID3D12Resource* backBuffer = nullptr;
+			if (FAILED(swapChain->GetBuffer(i, IID_PPV_ARGS(&backBuffer))) || !backBuffer) {
+				Clean();
+				return;
+			}
+			hr = d3d11On12Interface->CreateWrappedResource(
+				backBuffer,
+				&d3d11Flags,
+				D3D12_RESOURCE_STATE_PRESENT,
+				D3D12_RESOURCE_STATE_PRESENT,
+				IID_PPV_ARGS(&d3d11On12WrappedBackBuffers[i])
+			);
+			backBuffer->Release();
+			if (FAILED(hr) || !d3d11On12WrappedBackBuffers[i]) { Clean(); return; }
+
+			IDXGISurface* surface = nullptr;
+			hr = d3d11On12WrappedBackBuffers[i]->QueryInterface(IID_PPV_ARGS(&surface));
+			if (FAILED(hr) || !surface) { Clean(); return; }
+
+			hr = d2dDeviceContext->CreateBitmapFromDxgiSurface(surface, &bitmapProps, &d3d11On12Bitmaps[i]);
+			surface->Release();
+			if (FAILED(hr) || !d3d11On12Bitmaps[i]) { Clean(); return; }
+		}
+
+		isD3D11On12 = true;
+		initD2D = true;
+	}
+
+	d3d11On12CurrentBuffer = swapChain->GetCurrentBackBufferIndex();
+	if (d3d11On12CurrentBuffer >= d3d11On12WrappedBackBuffers.size())
+		return;
+
+	ID3D11Resource* res = d3d11On12WrappedBackBuffers[d3d11On12CurrentBuffer];
+	d3d11On12Interface->AcquireWrappedResources(&res, 1);
+
+	sourceBitmap = d3d11On12Bitmaps[d3d11On12CurrentBuffer];
+	d2dDeviceContext->SetTarget(sourceBitmap);
+	d2dDeviceContext->BeginDraw();
+}
+
 void D2D::EndFrame() {
 	if (!initD2D || !d2dDeviceContext)
 		return;
 
 	HRESULT hr = d2dDeviceContext->EndDraw();
+	if (isD3D11On12 && d3d11On12Interface && d3d11On12CurrentBuffer < d3d11On12WrappedBackBuffers.size()) {
+		ID3D11Resource* res = d3d11On12WrappedBackBuffers[d3d11On12CurrentBuffer];
+		d3d11On12Interface->ReleaseWrappedResources(&res, 1);
+		if (d3d11On12Context)
+			d3d11On12Context->Flush();
+		sourceBitmap = nullptr;
+	}
 	if (FAILED(hr)) {
-		initD2D = false;
-
-		if (blurEffect) { blurEffect->Release(); blurEffect = nullptr; }
-		if (sourceBitmap) { sourceBitmap->Release(); sourceBitmap = nullptr; }
-		if (d2dDeviceContext) { d2dDeviceContext->Release(); d2dDeviceContext = nullptr; }
-		if (d2dDevice) { d2dDevice->Release(); d2dDevice = nullptr; }
-		if (d2dWriteFactory) { d2dWriteFactory->Release(); d2dWriteFactory = nullptr; }
-		if (d2dFactory) { d2dFactory->Release(); d2dFactory = nullptr; }
-
+		Clean();
 		return;
 	}
 
@@ -241,8 +357,19 @@ void D2D::Render() {
 }
 
 void D2D::Clean() {
-	if (!initD2D)
+	if (!initD2D && !d3d11On12Device && !d2dFactory)
 		return;
+
+	for (auto*& bmp : d3d11On12Bitmaps)
+		SafeRelease(bmp);
+	d3d11On12Bitmaps.clear();
+
+	for (auto*& res : d3d11On12WrappedBackBuffers)
+		SafeRelease(res);
+	d3d11On12WrappedBackBuffers.clear();
+
+	if (isD3D11On12)
+		sourceBitmap = nullptr;
 
 	SafeRelease(d2dFactory);
 	SafeRelease(d2dWriteFactory);
@@ -250,6 +377,9 @@ void D2D::Clean() {
 	SafeRelease(d2dDeviceContext);
 	SafeRelease(sourceBitmap);
 	SafeRelease(blurEffect);
+	SafeRelease(d3d11On12Interface);
+	SafeRelease(d3d11On12Context);
+	SafeRelease(d3d11On12Device);
 
 	textFormatCache.clear();
 	textLayoutCache.clear();
@@ -257,6 +387,7 @@ void D2D::Clean() {
 
 	textLayoutTemporary.clear();
 
+	isD3D11On12 = false;
 	initD2D = false;
 }
 

@@ -282,7 +282,8 @@ public:
     }
 
     void swing() {
-        MemoryUtil::CallVFunc<117, void>(this);
+        // 1.26.70.3: Actor::swing vfunc 0x6D (was 0x6E/117)
+        MemoryUtil::CallVFunc<0x6D, void>(this);
     }
     EntityContext* getEntityContext()
     {

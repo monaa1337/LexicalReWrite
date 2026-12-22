@@ -63,6 +63,7 @@ namespace Addresses {
 	extern uintptr_t LevelVTable;
 	extern uintptr_t ItemStackVTable;
 	extern uintptr_t ComplexInventoryTransactionVTable;
+	extern uintptr_t bgfx_d3d12_flip;
 
 	void init();
 }

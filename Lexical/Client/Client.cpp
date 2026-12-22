@@ -10,6 +10,8 @@ void AddFont(const std::string& fontPath) {
 }
 
 void Client::DisplayClientMessage(const char* fmt, ...) {
+	if (Game::clientInstance == nullptr)
+		return;
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
 	if (localPlayer == nullptr)
 		return;
