@@ -17,7 +17,7 @@ HUD::~HUD() {
 
 void HUD::onD2DRender() {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	if (localPlayer == nullptr)
+	if (localPlayer == nullptr || Game::clientInstance == nullptr || Game::clientInstance->guiData == nullptr)
 		return;
 
 	Vec2<float> windowSize = Game::clientInstance->guiData->windowSizeReal;
@@ -41,7 +41,8 @@ void HUD::onD2DRender() {
 
 	if (showPosition) {
 		Vec3<float> lpPos = localPlayer->getPos();
-		int dimensionId = localPlayer->getDimensionTypeComponent()->type;
+		DimensionTypeComponent* dimComp = localPlayer->getDimensionTypeComponent();
+		int dimensionId = dimComp ? dimComp->type : -1;
 		UIColor grayColor(175, 175, 175, 255);
 
 		if (dimensionId == 0) {

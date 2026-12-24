@@ -17,6 +17,8 @@ namespace FileUtil {
 		return std::filesystem::create_directory(path);
 	}
 	void PlaySoundFromUrl(const std::string& url, float volume = 1.f, bool loop = false);
+	void closeSound();
+	void joinSoundThreads();
 	inline bool deletePath(const std::string& path) {
 		return std::filesystem::remove(path);
 	}

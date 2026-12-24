@@ -11,7 +11,7 @@ uintptr_t MemoryUtil::findSignature(std::string_view sig) {
 	auto address = hat::parse_signature(sig);
 
 	if (!address.has_value()) {
-		logF("Sig dead: %s", sig.data())
+		logF("[SIG] PARSE FAIL: %.*s", static_cast<int>(sig.size()), sig.data());
 		return 0;
 	}
 
@@ -20,7 +20,7 @@ uintptr_t MemoryUtil::findSignature(std::string_view sig) {
 	if (result.has_result())
 		return reinterpret_cast<uintptr_t>(result.get());
 
-	logF("Sig dead: %s", sig.data());
+	logF("[SIG] MISSING: %.*s", static_cast<int>(sig.size()), sig.data());
 	return 0;
 }
 

@@ -2,6 +2,7 @@
 #include "../FuncHook.h"
 #include "../../../../../Renderer/D2D.h"
 #include "../../../../Client.h"
+#include "../../../../../Utils/Logger.h"
 #include <Windows.h>
 
 class PresentHook : public FuncHook {
@@ -63,6 +64,22 @@ private:
 	using flip_t = void(__thiscall*)(void*);
 	static inline flip_t oFlip;
 
+	static bool readBgfxPointers(void* rendererCtx, IDXGISwapChain3*& swapChain, ID3D12Device*& d3d12Device, ID3D12CommandQueue*& cmdQueue) {
+		__try {
+			uintptr_t ctx = reinterpret_cast<uintptr_t>(rendererCtx);
+			swapChain = *reinterpret_cast<IDXGISwapChain3**>(ctx + 0x2D8);
+			d3d12Device = *reinterpret_cast<ID3D12Device**>(ctx + 0x400);
+			cmdQueue = *reinterpret_cast<ID3D12CommandQueue**>(ctx + 0xCC9268);
+			return true;
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER) {
+			swapChain = nullptr;
+			d3d12Device = nullptr;
+			cmdQueue = nullptr;
+			return false;
+		}
+	}
+
 	static void flipCallback(void* rendererCtx) {
 		if (Client::isInitialized() && rendererCtx != nullptr) {
 			static bool initDeltaTime = false;
@@ -75,15 +92,24 @@ private:
 			lastTime = currentTime;
 			initDeltaTime = true;
 
-			uintptr_t ctx = reinterpret_cast<uintptr_t>(rendererCtx);
-			auto* swapChain = *reinterpret_cast<IDXGISwapChain3**>(ctx + 0x2D8);
-			auto* d3d12Device = *reinterpret_cast<ID3D12Device**>(ctx + 0x400);
-			auto* cmdQueue = *reinterpret_cast<ID3D12CommandQueue**>(ctx + 0xCC9268);
+			IDXGISwapChain3* swapChain = nullptr;
+			ID3D12Device* d3d12Device = nullptr;
+			ID3D12CommandQueue* cmdQueue = nullptr;
+			bool readOk = readBgfxPointers(rendererCtx, swapChain, d3d12Device, cmdQueue);
+
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+			static bool loggedOnce = false;
+			if (!loggedOnce) {
+				loggedOnce = true;
+				logF("[BgfxFlipHook] readOk=%d ctx=%p swapChain=%p d3d12Device=%p cmdQueue=%p",
+					readOk ? 1 : 0, rendererCtx, swapChain, d3d12Device, cmdQueue);
+			}
+#endif
 
 			static HWND window = FindWindowA(nullptr, "Minecraft");
 			float dpi = window ? (float)GetDpiForWindow(window) : 96.f;
 
-			if (swapChain && d3d12Device && cmdQueue) {
+			if (readOk && swapChain && d3d12Device && cmdQueue) {
 				D2D::NewFrameD3D12(swapChain, d3d12Device, cmdQueue, dpi);
 				D2D::Render();
 				D2D::EndFrame();

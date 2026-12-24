@@ -17,10 +17,12 @@ public:
     bool mEffectVisible;                   // this+0x1B
 public:
     std::string getDisplayName() {
-        // Search "potion.potency." and compare to server database!
         using func_t = std::string*(__thiscall*)(MobEffectInstance*, std::string&);
-        static func_t Func = (func_t)Addresses::MobEffectInstance_getDisplayName;
+        func_t Func = (func_t)Addresses::MobEffectInstance_getDisplayName;
+        if (!Func)
+            return "";
         std::string ncct;
-        return *Func(this, ncct);
+        std::string* res = Func(this, ncct);
+        return res ? *res : "";
     }
 };

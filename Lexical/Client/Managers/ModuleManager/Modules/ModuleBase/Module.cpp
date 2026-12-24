@@ -57,6 +57,8 @@ bool Module::runOnBackground() {
 void Module::setEnabled(bool enable) {
 	if (this->enabled != enable) {
 		this->enabled = enable;
+		if (!Client::isInitialized())
+			return;
 		if (ModuleManager::getModule<NotificationsModule>()->isEnabled()) {
 			if (this->getModuleName() != "ClickGui") {
 				std::string message = std::string(this->getModuleName()) + (enabled ? " has been enabled" : " has been disabled");
@@ -65,11 +67,9 @@ void Module::setEnabled(bool enable) {
 		}
 		if (enable) {
 			this->onEnable();
-			FileUtil::PlaySoundFromUrl("https://raw.githubusercontent.com/93281/tickware.sound/main/preview.mp3");
 		}
 		else {
 			this->onDisable();
-			FileUtil::PlaySoundFromUrl("https://raw.githubusercontent.com/93281/tickware.sound/main/preview.mp3");
 		}
 	}
 }

@@ -34,7 +34,8 @@ ClickGUI::ClickWindow::ClickWindow(std::string windowName, Vec2<float> startPos,
 }
 
 void ClickGUI::onDisable() {
-	Game::clientInstance->grabMouse();
+	if (Game::clientInstance != nullptr)
+		Game::clientInstance->grabMouse();
 
 	isLeftClickDown = false;
 	isRightClickDown = false;
@@ -50,7 +51,8 @@ void ClickGUI::onDisable() {
 }
 
 void ClickGUI::onEnable() {
-	Game::clientInstance->releasebMouse();
+	if (Game::clientInstance != nullptr)
+		Game::clientInstance->releasebMouse();
 	openAnim = 0.0f;
 }
 

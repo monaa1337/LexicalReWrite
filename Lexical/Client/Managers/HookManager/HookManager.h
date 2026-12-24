@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <cstdio>
 #include "Hooks/FuncHook.h"
 #include "../../../Utils/MemoryUtil.h"
 #include <MinHook.h>
@@ -14,6 +15,9 @@ private:
 
 	template<typename Hook>
 	static void RequestHook(uintptr_t address) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		printf("[HookManager] resolve %s = 0x%llX%s\n", typeid(Hook).name(), (unsigned long long)address, address ? "" : " (MISSING)");
+#endif
 		if (!address)
 			return;
 

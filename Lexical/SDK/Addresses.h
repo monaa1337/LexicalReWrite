@@ -51,7 +51,15 @@ namespace Addresses {
 	extern uintptr_t MinecraftPackets_createPacket;
 	extern uintptr_t InventoryTransactionPacket_Constructor;
 	extern uintptr_t KeyPressFunc;
+	extern uintptr_t KeyUpFunc;
 	extern uintptr_t KeyMouseFunc;
+	extern uintptr_t ClientInstance_getRegion;
+	extern uintptr_t ClientInstance_getLocalPlayer;
+	extern uintptr_t Mob_setSprinting;
+	extern uintptr_t Mob_getItemUseDuration;
+	extern uintptr_t Player_displayClientMessage;
+	extern uintptr_t Level_getHitResult;
+	extern uintptr_t Level_getLiquidHitResult;
 	extern uintptr_t GetCameraComponent;
 	extern uintptr_t CauseHurtCamFunc;
 	extern uintptr_t MobEffectListPtr;

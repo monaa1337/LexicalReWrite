@@ -21,11 +21,15 @@ void Logger::debugOutput(const char* output, ...) {
 	if (fStream.is_open()) {
 		va_list arg;
 		va_start(arg, output);
-		char message[300];
-		vsprintf_s(message, 300, output, arg);
+		char message[512];
+		vsprintf_s(message, 512, output, arg);
 		va_end(arg);
 
 		fStream << message << std::endl;
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		printf("%s\n", message);
+		fflush(stdout);
+#endif
 	}
 
 	fStream.close();

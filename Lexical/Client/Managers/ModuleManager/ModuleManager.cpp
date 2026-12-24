@@ -104,6 +104,19 @@ void ModuleManager::onClientTick() {
 	if (!Client::isInitialized())
 		return;
 
+	static bool lastClickGuiKeyDown = false;
+	static ClickGUI* clickGuiMod = getModule<ClickGUI>();
+	if (clickGuiMod != nullptr) {
+		int bind = clickGuiMod->getKeybind();
+		if (bind > 0 && bind < 256) {
+			bool down = (GetAsyncKeyState(bind) & 0x8000) != 0;
+			if (down && !lastClickGuiKeyDown) {
+				clickGuiMod->toggle();
+			}
+			lastClickGuiKeyDown = down;
+		}
+	}
+
 	for (auto& mod : moduleList) {
 		if (mod->isEnabled() || mod->runOnBackground()) {
 			mod->onClientTick();

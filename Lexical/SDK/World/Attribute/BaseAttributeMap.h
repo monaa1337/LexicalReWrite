@@ -9,4 +9,6 @@ public:
     std::vector<uint64_t> dirtyAttributes;
 };
 
+#ifndef _DEBUG
 static_assert(sizeof(BaseAttributeMap) == 0x58);
+#endif

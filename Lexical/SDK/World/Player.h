@@ -16,7 +16,10 @@ public:
 	 void playEmote(std::string const& sex, bool t){
 		return MemoryUtil::CallVFunc<70, void, std::string const&, bool>(this, sex, t);
 	}
+	void setSprinting(bool shouldSprint) {
+		MemoryUtil::CallVFunc<0x8E, void, bool>(this, shouldSprint);
+	}
 	int getItemUseDuration() {
-		return MemoryUtil::CallVFunc<162, int>(this);
+		return MemoryUtil::CallVFunc<0x95, int>(this);
 	}
 };

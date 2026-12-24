@@ -38,6 +38,8 @@ static ID3D11On12Device* d3d11On12Interface = nullptr;
 static std::vector<ID3D11Resource*> d3d11On12WrappedBackBuffers;
 static std::vector<ID2D1Bitmap1*> d3d11On12Bitmaps;
 static UINT d3d11On12CurrentBuffer = 0;
+static UINT d3d11On12Width = 0;
+static UINT d3d11On12Height = 0;
 static bool isD3D11On12 = false;
 
 template<typename T>
@@ -106,6 +108,27 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 	if (!swapChain || !d3d12Device || !commandQueue)
 		return;
 
+	DXGI_SWAP_CHAIN_DESC scDesc{};
+	HRESULT descHr = swapChain->GetDesc(&scDesc);
+	if (FAILED(descHr)) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		static bool loggedDescFail = false;
+		if (!loggedDescFail) {
+			loggedDescFail = true;
+			logF("[D2D] swapChain->GetDesc failed: 0x%08lX", (unsigned long)descHr);
+		}
+#endif
+		return;
+	}
+
+	if (initD2D && isD3D11On12) {
+		if (scDesc.BufferDesc.Width != d3d11On12Width ||
+			scDesc.BufferDesc.Height != d3d11On12Height ||
+			scDesc.BufferCount != d3d11On12WrappedBackBuffers.size()) {
+			Clean();
+		}
+	}
+
 	if (!initD2D || !isD3D11On12) {
 		Clean();
 
@@ -123,8 +146,16 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 			&d3d11On12Context,
 			nullptr
 		);
-		if (FAILED(hr) || !d3d11On12Device || !d3d11On12Context)
+		if (FAILED(hr) || !d3d11On12Device || !d3d11On12Context) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+			static bool loggedD3D11On12Fail = false;
+			if (!loggedD3D11On12Fail) {
+				loggedD3D11On12Fail = true;
+				logF("[D2D] D3D11On12CreateDevice failed: 0x%08lX", (unsigned long)hr);
+			}
+#endif
 			return;
+		}
 
 		hr = d3d11On12Device->QueryInterface(IID_PPV_ARGS(&d3d11On12Interface));
 		if (FAILED(hr) || !d3d11On12Interface) {
@@ -133,7 +164,17 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 		}
 
 		hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, &d2dFactory);
-		if (FAILED(hr)) { Clean(); return; }
+		if (FAILED(hr)) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+			static bool loggedFactoryFail = false;
+			if (!loggedFactoryFail) {
+				loggedFactoryFail = true;
+				logF("[D2D] D2D1CreateFactory failed: 0x%08lX", (unsigned long)hr);
+			}
+#endif
+			Clean();
+			return;
+		}
 
 		hr = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(d2dWriteFactory), reinterpret_cast<IUnknown**>(&d2dWriteFactory));
 		if (FAILED(hr)) { Clean(); return; }
@@ -144,7 +185,17 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 
 		hr = d2dFactory->CreateDevice(dxgiDevice, &d2dDevice);
 		dxgiDevice->Release();
-		if (FAILED(hr) || !d2dDevice) { Clean(); return; }
+		if (FAILED(hr) || !d2dDevice) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+			static bool loggedD2DDeviceFail = false;
+			if (!loggedD2DDeviceFail) {
+				loggedD2DDeviceFail = true;
+				logF("[D2D] D2D1_CREATE_DEVICE failed: 0x%08lX", (unsigned long)hr);
+			}
+#endif
+			Clean();
+			return;
+		}
 
 		hr = d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &d2dDeviceContext);
 		if (FAILED(hr) || !d2dDeviceContext) { Clean(); return; }
@@ -154,8 +205,6 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 		blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
 		blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_GAUSSIANBLUR_OPTIMIZATION_QUALITY);
 
-		DXGI_SWAP_CHAIN_DESC scDesc{};
-		if (FAILED(swapChain->GetDesc(&scDesc))) { Clean(); return; }
 		UINT bufferCount = scDesc.BufferCount;
 		d3d11On12WrappedBackBuffers.resize(bufferCount, nullptr);
 		d3d11On12Bitmaps.resize(bufferCount, nullptr);
@@ -193,15 +242,30 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 			if (FAILED(hr) || !d3d11On12Bitmaps[i]) { Clean(); return; }
 		}
 
+		d3d11On12Width = scDesc.BufferDesc.Width;
+		d3d11On12Height = scDesc.BufferDesc.Height;
 		isD3D11On12 = true;
 		initD2D = true;
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		static bool loggedInitOk = false;
+		if (!loggedInitOk) {
+			loggedInitOk = true;
+			logF("[D2D] D3D11On12 init OK buffers=%u size=%ux%u", bufferCount, d3d11On12Width, d3d11On12Height);
+		}
+#endif
 	}
 
+	if (!d3d11On12Interface || !d2dDeviceContext)
+		return;
+
 	d3d11On12CurrentBuffer = swapChain->GetCurrentBackBufferIndex();
-	if (d3d11On12CurrentBuffer >= d3d11On12WrappedBackBuffers.size())
+	if (d3d11On12CurrentBuffer >= d3d11On12WrappedBackBuffers.size() || d3d11On12CurrentBuffer >= d3d11On12Bitmaps.size())
 		return;
 
 	ID3D11Resource* res = d3d11On12WrappedBackBuffers[d3d11On12CurrentBuffer];
+	if (!res || !d3d11On12Bitmaps[d3d11On12CurrentBuffer])
+		return;
+
 	d3d11On12Interface->AcquireWrappedResources(&res, 1);
 
 	sourceBitmap = d3d11On12Bitmaps[d3d11On12CurrentBuffer];
@@ -216,18 +280,34 @@ void D2D::EndFrame() {
 	HRESULT hr = d2dDeviceContext->EndDraw();
 	if (isD3D11On12 && d3d11On12Interface && d3d11On12CurrentBuffer < d3d11On12WrappedBackBuffers.size()) {
 		ID3D11Resource* res = d3d11On12WrappedBackBuffers[d3d11On12CurrentBuffer];
-		d3d11On12Interface->ReleaseWrappedResources(&res, 1);
+		if (res)
+			d3d11On12Interface->ReleaseWrappedResources(&res, 1);
 		if (d3d11On12Context)
 			d3d11On12Context->Flush();
 		sourceBitmap = nullptr;
 	}
 	if (FAILED(hr)) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		static bool loggedEndDrawFail = false;
+		if (!loggedEndDrawFail) {
+			loggedEndDrawFail = true;
+			logF("[D2D] EndDraw failed: 0x%08lX", (unsigned long)hr);
+		}
+#endif
 		Clean();
 		return;
 	}
 
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+	static bool loggedFirstFrame = false;
+	if (!loggedFirstFrame) {
+		loggedFirstFrame = true;
+		logF("[D2D] first frame OK");
+	}
+#endif
+
 	static CustomFont* customFontMod = ModuleManager::getModule<CustomFont>();
-	if ((currentD2DFont != customFontMod->getSelectedFont()) || (currentD2DFontSize != customFontMod->fontSize) || (isFontItalic != customFontMod->italic)) {
+	if (customFontMod && ((currentD2DFont != customFontMod->getSelectedFont()) || (currentD2DFontSize != customFontMod->fontSize) || (isFontItalic != customFontMod->italic))) {
 		currentD2DFont = customFontMod->getSelectedFont();
 		currentD2DFontSize = customFontMod->fontSize;
 		isFontItalic = customFontMod->italic;
@@ -255,6 +335,8 @@ void D2D::EndFrame() {
 
 
 void D2D::Render() {
+	if (!initD2D || !d2dDeviceContext || !sourceBitmap)
+		return;
 
 	// NameTags
 	{
@@ -287,7 +369,7 @@ void D2D::Render() {
 	// ClickGUI
 	{
 		static ClickGUI* clickGuiMod = ModuleManager::getModule<ClickGUI>();
-		if (clickGuiMod->isEnabled())
+		if (clickGuiMod && clickGuiMod->isEnabled())
 			clickGuiMod->Render();
 	}
 
@@ -387,34 +469,49 @@ void D2D::Clean() {
 
 	textLayoutTemporary.clear();
 
+	d3d11On12Width = 0;
+	d3d11On12Height = 0;
 	isD3D11On12 = false;
 	initD2D = false;
 }
 
 void D2D::Flush() {
+	if (!d2dDeviceContext)
+		return;
 	d2dDeviceContext->Flush();
 }
 
 Vec2<float> D2D::getWindowSize() {
+	if (!sourceBitmap)
+		return Vec2<float>(0.f, 0.f);
 	D2D1_SIZE_U size = sourceBitmap->GetPixelSize();
 	return Vec2<float>((float)size.width, (float)size.height);
 }
 
 void D2D::drawText(const Vec2<float>& textPos, const std::string& textStr, const UIColor& color, float textSize, bool storeTextLayout) {
+	if (!d2dDeviceContext)
+		return;
+
 	IDWriteTextLayout* textLayout = getTextLayout(textStr, textSize, storeTextLayout);
+	if (!textLayout)
+		return;
 
 	static CustomFont* customFontMod = ModuleManager::getModule<CustomFont>();
-	if (customFontMod->shadow) {
+	if (customFontMod && customFontMod->shadow) {
 		ID2D1SolidColorBrush* shadowColorBrush = getSolidColorBrush(UIColor(0, 0, 0, color.a));
-		d2dDeviceContext->DrawTextLayout(D2D1::Point2F(textPos.x + 1.f, textPos.y + 1.f), textLayout, shadowColorBrush);
+		if (shadowColorBrush)
+			d2dDeviceContext->DrawTextLayout(D2D1::Point2F(textPos.x + 1.f, textPos.y + 1.f), textLayout, shadowColorBrush);
 	}
 
 	ID2D1SolidColorBrush* colorBrush = getSolidColorBrush(color);
-	d2dDeviceContext->DrawTextLayout(D2D1::Point2F(textPos.x, textPos.y), textLayout, colorBrush);
+	if (colorBrush)
+		d2dDeviceContext->DrawTextLayout(D2D1::Point2F(textPos.x, textPos.y), textLayout, colorBrush);
 }
 
 float D2D::getTextWidth(const std::string& textStr, float textSize, bool storeTextLayout) {
 	IDWriteTextLayout* textLayout = getTextLayout(textStr, textSize, storeTextLayout);
+	if (!textLayout)
+		return 0.f;
 	DWRITE_TEXT_METRICS textMetrics;
 	textLayout->GetMetrics(&textMetrics);
 
@@ -423,6 +520,8 @@ float D2D::getTextWidth(const std::string& textStr, float textSize, bool storeTe
 
 float D2D::getTextHeight(const std::string& textStr, float textSize, bool storeTextLayout) {
 	IDWriteTextLayout* textLayout = getTextLayout(textStr, textSize, storeTextLayout);
+	if (!textLayout)
+		return 0.f;
 	DWRITE_TEXT_METRICS textMetrics;
 	textLayout->GetMetrics(&textMetrics);
 
@@ -430,37 +529,60 @@ float D2D::getTextHeight(const std::string& textStr, float textSize, bool storeT
 }
 
 void D2D::drawLine(const Vec2<float>& startPos, const Vec2<float>& endPos, const UIColor& color, float width) {
+	if (!d2dDeviceContext)
+		return;
 	ID2D1SolidColorBrush* colorBrush = getSolidColorBrush(color);
+	if (!colorBrush)
+		return;
 	d2dDeviceContext->DrawLine(D2D1::Point2F(startPos.x, startPos.y), D2D1::Point2F(endPos.x, endPos.y), colorBrush, width);
 }
 
 void D2D::drawRectangle(const Vec4<float>& rect, const UIColor& color, float width) {
+	if (!d2dDeviceContext)
+		return;
 	ID2D1SolidColorBrush* colorBrush = getSolidColorBrush(color);
+	if (!colorBrush)
+		return;
 	d2dDeviceContext->DrawRectangle(D2D1::RectF(rect.x, rect.y, rect.z, rect.w), colorBrush, width);
 }
 
 void D2D::fillRectangle(const Vec4<float>& rect, const UIColor& color) {
+	if (!d2dDeviceContext)
+		return;
 	ID2D1SolidColorBrush* colorBrush = getSolidColorBrush(color);
+	if (!colorBrush)
+		return;
 	d2dDeviceContext->FillRectangle(D2D1::RectF(rect.x, rect.y, rect.z, rect.w), colorBrush);
 }
 
 void D2D::drawCircle(const Vec2<float>& centerPos, const UIColor& color, float radius, float width) {
+	if (!d2dDeviceContext)
+		return;
 	ID2D1SolidColorBrush* colorBrush = getSolidColorBrush(color);
+	if (!colorBrush)
+		return;
 	d2dDeviceContext->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(centerPos.x, centerPos.y), radius, radius), colorBrush, width);
 }
 
 void D2D::fillCircle(const Vec2<float>& centerPos, const UIColor& color, float radius) {
+	if (!d2dDeviceContext)
+		return;
 	ID2D1SolidColorBrush* colorBrush = getSolidColorBrush(color);
+	if (!colorBrush)
+		return;
 	d2dDeviceContext->FillEllipse(D2D1::Ellipse(D2D1::Point2F(centerPos.x, centerPos.y), radius, radius), colorBrush);
 }
 
 void D2D::addBlur(const Vec4<float>& rect, float strength, bool flush) {
+	if (!d2dDeviceContext || !sourceBitmap || !blurEffect || !d2dFactory)
+		return;
 	if (flush) {
 		d2dDeviceContext->Flush();
 	}
 	ID2D1Bitmap* targetBitmap = nullptr;
 	D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(sourceBitmap->GetPixelFormat());
-	d2dDeviceContext->CreateBitmap(sourceBitmap->GetPixelSize(), props, &targetBitmap);
+	if (FAILED(d2dDeviceContext->CreateBitmap(sourceBitmap->GetPixelSize(), props, &targetBitmap)) || !targetBitmap)
+		return;
 	D2D1_POINT_2U destPoint = D2D1::Point2U(0, 0);
 	D2D1_SIZE_U size = sourceBitmap->GetPixelSize();
 	D2D1_RECT_U Rect = D2D1::RectU(0, 0, size.width, size.height);
@@ -474,6 +596,10 @@ void D2D::addBlur(const Vec4<float>& rect, float strength, bool flush) {
 
 	ID2D1Image* outImage = nullptr;
 	blurEffect->GetOutput(&outImage);
+	if (!outImage) {
+		targetBitmap->Release();
+		return;
+	}
 
 	ID2D1ImageBrush* outImageBrush = nullptr;
 	D2D1_IMAGE_BRUSH_PROPERTIES outImage_props = D2D1::ImageBrushProperties(screenRectF);
@@ -485,12 +611,15 @@ void D2D::addBlur(const Vec4<float>& rect, float strength, bool flush) {
 
 	ID2D1RectangleGeometry* clipRectGeo = nullptr;
 	d2dFactory->CreateRectangleGeometry(clipRectD2D, &clipRectGeo);
-	d2dDeviceContext->FillGeometry(clipRectGeo, outImageBrush);
+	if (outImageBrush && clipRectGeo)
+		d2dDeviceContext->FillGeometry(clipRectGeo, outImageBrush);
 
 	targetBitmap->Release();
 	outImage->Release();
-	outImageBrush->Release();
-	clipRectGeo->Release();
+	if (outImageBrush)
+		outImageBrush->Release();
+	if (clipRectGeo)
+		clipRectGeo->Release();
 }
 
 void D2D::lookAt(float viewMatrix[4][4], const Vec3<float>& eye, const Vec3<float>& center, const Vec3<float>& up) {
@@ -553,6 +682,8 @@ uint64_t getTextLayoutKey(const std::string& textStr, float textSize) {
 }
 
 IDWriteTextFormat* getTextFormat(float textSize) {
+	if (!d2dWriteFactory)
+		return nullptr;
 	if (textFormatCache[textSize].get() == nullptr) {
 		std::wstring fontNameWide = to_wide(currentD2DFont);
 		const WCHAR* fontName = fontNameWide.c_str();
@@ -572,10 +703,14 @@ IDWriteTextFormat* getTextFormat(float textSize) {
 }
 
 IDWriteTextLayout* getTextLayout(const std::string& textStr, float textSize, bool storeTextLayout) {
+	if (!d2dWriteFactory)
+		return nullptr;
 
 	std::wstring wideText = to_wide(textStr);
 	const WCHAR* text = wideText.c_str();
 	IDWriteTextFormat* textFormat = getTextFormat(textSize);
+	if (!textFormat)
+		return nullptr;
 	uint64_t textLayoutKey = getTextLayoutKey(textStr, textSize);
 
 	if (storeTextLayout) {
@@ -607,6 +742,8 @@ IDWriteTextLayout* getTextLayout(const std::string& textStr, float textSize, boo
 }
 
 ID2D1SolidColorBrush* getSolidColorBrush(const UIColor& color) {
+	if (!d2dDeviceContext)
+		return nullptr;
 	uint32_t colorBrushKey = ColorUtil::ColorToUInt(color);
 	if (colorBrushCache[colorBrushKey].get() == nullptr) {
 		d2dDeviceContext->CreateSolidColorBrush(color.toD2D1Color(), colorBrushCache[colorBrushKey].put());

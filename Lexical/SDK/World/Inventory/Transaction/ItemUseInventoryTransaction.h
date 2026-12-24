@@ -20,5 +20,6 @@ public:
 	Vec3<float> clickPos;
 
 	static std::unique_ptr<ItemUseInventoryTransaction> make_unique() {
+		return std::make_unique<ItemUseInventoryTransaction>();
 	}
 };

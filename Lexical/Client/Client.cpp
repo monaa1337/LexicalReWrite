@@ -50,14 +50,6 @@ void Client::init() {
 	CommandManager::init();
 	HookManager::init();
 
-	if (Game::clientInstance == nullptr)
-		return;
-	/*
-	logF("%llx", Game::clientInstance);
-	logF("%llx", Game::clientInstance->mcGame);
-	logF("%llx", Game::getLocalPlayer());
-	*/
-
 	initialized = true;
 
 	Beep(50, 255);

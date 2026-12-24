@@ -78,7 +78,9 @@ public:
 
     ActorEquipmentComponent* getActorEquipmentComponent() {
         using func_t = ActorEquipmentComponent*(__cdecl*)(__int64, __int64);
-        static func_t Func = (func_t)(Addresses::try_getActorEquipmentComponent);
+        func_t Func = (func_t)(Addresses::try_getActorEquipmentComponent);
+        if (!Func)
+            return nullptr;
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
@@ -86,7 +88,9 @@ public:
 
     ActorHeadRotationComponent* getActorHeadRotationComponent() {
         using func_t = ActorHeadRotationComponent * (__cdecl*)(__int64, __int64);
-        static func_t Func = (func_t)(Addresses::try_getActorHeadRotationComponent);
+        func_t Func = (func_t)(Addresses::try_getActorHeadRotationComponent);
+        if (!Func)
+            return nullptr;
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
@@ -94,16 +98,19 @@ public:
 
     ActorTypeComponent* getActorTypeComponent() {
         using func_t = ActorTypeComponent*(__cdecl*)(__int64, __int64);
-        static func_t Func = (func_t)(Addresses::try_getActorTypeComponent);
+        func_t Func = (func_t)(Addresses::try_getActorTypeComponent);
+        if (!Func)
+            return nullptr;
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
     }
 
     DimensionTypeComponent* getDimensionTypeComponent() {
-        // commands.tp.notSameDimension
         using func_t = DimensionTypeComponent*(__cdecl*)(__int64, __int64);
-        static func_t Func = (func_t)(Addresses::try_getDimensionTypeComponent);
+        func_t Func = (func_t)(Addresses::try_getDimensionTypeComponent);
+        if (!Func)
+            return nullptr;
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
@@ -111,7 +118,9 @@ public:
 
     MobBodyRotationComponent* getMobBodyRotationComponent() {
         using func_t = MobBodyRotationComponent*(__cdecl*)(__int64, __int64);
-        static func_t Func = (func_t)(Addresses::try_getMobBodyRotationComponent);
+        func_t Func = (func_t)(Addresses::try_getMobBodyRotationComponent);
+        if (!Func)
+            return nullptr;
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
@@ -123,7 +132,9 @@ public:
 
     RenderPositionComponent* getRenderPositionComponent() {
         using func_t = RenderPositionComponent*(__cdecl*)(__int64, __int64);
-        static func_t Func = (func_t)(Addresses::try_getRenderPositionComponent);
+        func_t Func = (func_t)(Addresses::try_getRenderPositionComponent);
+        if (!Func)
+            return nullptr;
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
@@ -131,7 +142,9 @@ public:
 
     RuntimeIDComponent* getRuntimeIDComponent() {
         using func_t = RuntimeIDComponent*(__cdecl*)(__int64, __int64);
-        static func_t Func = (func_t)(Addresses::try_getRuntimeIDComponent);
+        func_t Func = (func_t)(Addresses::try_getRuntimeIDComponent);
+        if (!Func)
+            return nullptr;
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
@@ -139,22 +152,30 @@ public:
 
     void setInvisible(bool invisible) {
         uintptr_t SetInvisableFunc = MemoryUtil::findSignature("48 89 74 24 ? 57 48 83 EC 50 48 8B 01 0F B6 F2 48 8B F9 48 8B 80 ? ? ? ? FF 15 ? ? ? ? 40 3A C6");
-
-        auto setInvis = reinterpret_cast<void(__thiscall*)(Actor*, bool)>(SetInvisableFunc); // setInvisible signature address
-        return setInvis(this, invisible); // Return FunctionCall as Actor
+        if (!SetInvisableFunc)
+            return;
+        auto setInvis = reinterpret_cast<void(__thiscall*)(Actor*, bool)>(SetInvisableFunc);
+        return setInvis(this, invisible);
     }
 
     Vec3<float> getPos() {
+        if (!stateVector)
+            return Vec3<float>(0.f, 0.f, 0.f);
         return stateVector->pos;
     }
 
     Vec3<float> getEyePos() {
-        return getRenderPositionComponent()->eyePos;
+        RenderPositionComponent* rpc = getRenderPositionComponent();
+        if (!rpc)
+            return getPos();
+        return rpc->eyePos;
     }
 
     float calculateAttackDamage(Actor* target) {
         using func_t = float(__thiscall*)(Actor*, Actor*);
-        static func_t Func = (func_t)Addresses::Actor_calculateAttackDamage;
+        func_t Func = (func_t)Addresses::Actor_calculateAttackDamage;
+        if (!Func)
+            return 0.f;
         return Func(this, target);
     }
 
@@ -172,7 +193,9 @@ public:
 */
     std::string* getNameTag() {
         using func_t = std::string*(__thiscall*)(Actor*);
-        static func_t Func = (func_t)Addresses::Actor_getNameTag;
+        func_t Func = (func_t)Addresses::Actor_getNameTag;
+        if (!Func)
+            return nullptr;
         return Func(this);
     }
     void setIsOnGround(bool state) {
@@ -202,19 +225,25 @@ public:
 
     bool hasEffect(MobEffect* effect) {
         using hasEffect_t = bool(__thiscall*)(Actor*, MobEffect*);
-        static hasEffect_t func = (hasEffect_t)Addresses::Actor_hasEffect;
+        hasEffect_t func = (hasEffect_t)Addresses::Actor_hasEffect;
+        if (!effect || !func)
+            return false;
         return func(this, effect);
     }
 
     MobEffectInstance* getEffect(MobEffect* effect) {
         using getEffect_t = MobEffectInstance*(__thiscall*)(Actor*, MobEffect*);
-        static getEffect_t func = (getEffect_t)Addresses::Actor_getEffect;
+        getEffect_t func = (getEffect_t)Addresses::Actor_getEffect;
+        if (!effect || !func)
+            return nullptr;
         return func(this, effect);
     }
 
     void setPos(const Vec3<float>& pos) {
         using func_t = __int64(__thiscall*)(Actor*, const Vec3<float>&);
-        static func_t Func = (func_t)(Addresses::Actor_setPos);
+        func_t Func = (func_t)(Addresses::Actor_setPos);
+        if (!Func)
+            return;
         Func(this, pos);
     }
 
@@ -284,6 +313,10 @@ public:
     void swing() {
         // 1.26.70.3: Actor::swing vfunc 0x6D (was 0x6E/117)
         MemoryUtil::CallVFunc<0x6D, void>(this);
+    }
+
+    int getCommandPermissionLevel() {
+        return MemoryUtil::CallVFunc<0x66, int>(this);
     }
     EntityContext* getEntityContext()
     {

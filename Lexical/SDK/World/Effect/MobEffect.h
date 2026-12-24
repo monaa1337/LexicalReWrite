@@ -10,7 +10,9 @@ public:
 		if (id > 0x24)
 			return nullptr;
 
-		static MobEffect** effectList = (MobEffect**)(Addresses::MobEffectListPtr);
+		MobEffect** effectList = reinterpret_cast<MobEffect**>(Addresses::MobEffectListPtr);
+		if (!effectList)
+			return nullptr;
 		return effectList[id];
 	}
 };

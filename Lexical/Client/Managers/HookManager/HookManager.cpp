@@ -33,56 +33,20 @@
 void HookManager::init() {
 	MH_Initialize();
 
-	RequestHook<ClientInstanceUpdateHook>(Addresses::ClientInstance_update);
 	RequestHook<SendChatMessageHook>(Addresses::ClientInstanceScreenModel_sendChatMessage);
 	RequestHook<KeyMapHook>(Addresses::KeyPressFunc);
+	RequestHook<KeyUpHook>(Addresses::KeyUpFunc);
 	RequestHook<KeyMouseHook>(Addresses::KeyMouseFunc);
-	RequestHook<GetCameraComponentHook>(Addresses::GetCameraComponent);
 	RequestHook<GetFovHook>(Addresses::LevelRendererPlayer_getFov);
 	RequestHook<GetGammaHook>(Addresses::Options_getGamma);
 	RequestHook<GetViewPerspectiveHook>(Addresses::Options_getViewPerspective);
-	RequestHook<HurtCamHook>(Addresses::CauseHurtCamFunc);
-	RequestHook<RenderHitSelectHook>(Addresses::LevelRendererPlayer_renderHitSelect);
 	RequestHook<RenderLevelHook>(Addresses::LevelRenderer_renderLevel);
 	RequestHook<SetUpAndRenderHook>(Addresses::ScreenView_setUpAndRender);
 
 	{
-		// Network Hook
-		uintptr_t** PacketSenderVTable = (uintptr_t**)Addresses::PacketSenderVTable;
-		RequestHook<SendPacketHook>(PacketSenderVTable, 1);
-	}
-
-	{
-		// Block Hook
-		uintptr_t** BlockSourceVTable = (uintptr_t**)Addresses::BlockSourceVTable;
-		RequestHook<GetBlockHook>(BlockSourceVTable, 2);
-	}
-
-	{
-		// Entity Hook
 		uintptr_t** PlayerVTable = (uintptr_t**)Addresses::PlayerVTable;
-		RequestHook<ActorLerpMotionHook>(PlayerVTable, 24);
-		RequestHook<ActorNormalTickHook>(PlayerVTable, 26);
-		RequestHook<ActorIsOnFireHook>(PlayerVTable, 51);
-		RequestHook<ActorSwingHook>(PlayerVTable, 0x6D); // 1.26.70.3 (was 117)
-		RequestHook<ActorSetRotHook>("4C 8B DC 49 89 73 10 49 89 7B 20 55 49 8D 6B A1 48 81 EC ? ? ? ? 48 8B");
-		RequestHook<MobSwingDurationHook>("56 57 53 48 83 EC 20 89 D3 48 89 CE BA 03 00 00 00"); // 1.26.70.3 IDA verified
-		RequestHook<PlayerSlowDownHook>("40 53 48 83 EC 30 48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 ? 48 8B DA 4D 85 C0 74 5D");
-	}
-
-	{
-		// GameMode Hook
-		uintptr_t** GameModeVTable = (uintptr_t**)Addresses::GameModeVTable;
-		RequestHook<StartDestroyBlockHook>(GameModeVTable, 1);
-		RequestHook<StopDestroyBlockHook>(GameModeVTable, 4);
-		RequestHook<GetPickRangeHook>(GameModeVTable, 10);
-	}
-
-	{
-		// Level Hook
-		// Search for "Client%d camera ticking systems" -> xref first function -> What access to a1
-		uintptr_t** LevelVTable = (uintptr_t**)Addresses::LevelVTable;
-		RequestHook<LevelTickHook>(LevelVTable, 99);
+		RequestHook<ActorSwingHook>(PlayerVTable, 0x6D);
+		RequestHook<MobSwingDurationHook>("56 57 53 48 83 EC 20 89 D3 48 89 CE BA 03 00 00 00");
 	}
 
 	if (Addresses::bgfx_d3d12_flip != 0) {
@@ -104,16 +68,27 @@ void HookManager::init() {
 	}
 
 	auto* ciHook = getHook<ClientInstanceUpdateHook>();
-	if (!ciHook || !ciHook->enableHook()) {
-		return;
-	}
-
-	while (Game::clientInstance == nullptr) {
-		Sleep(250);
+	if (ciHook) {
+		bool ciOk = ciHook->enableHook();
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		printf("[HookManager] enable %s: %s\n", ciHook->name, ciOk ? "OK" : "FAIL");
+#endif
+		if (ciOk) {
+			int waitMs = 0;
+			while (Game::clientInstance == nullptr && waitMs < 3000) {
+				Sleep(100);
+				waitMs += 100;
+			}
+		}
 	}
 
 	for (auto& funcHook : hooksCache) {
-		funcHook->enableHook();
+		if (funcHook != ciHook) {
+			bool ok = funcHook->enableHook();
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+			printf("[HookManager] enable %s: %s\n", funcHook->name, ok ? "OK" : "FAIL");
+#endif
+		}
 	}
 
 	// We don't this anymore so we can delete it

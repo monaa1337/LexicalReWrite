@@ -2,26 +2,58 @@
 #include "../FuncHook.h"
 
 class KeyMapHook : public FuncHook {
-private:
-	using func_t = __int64(__fastcall*)(uint64_t, bool);
-	static inline func_t oFunc;
+public:
+	using func_t = __int64(__fastcall*)(void*, int);
+	static inline func_t oFunc = nullptr;
+	static inline func_t oKeyUpFunc = nullptr;
+	static inline void* keyboardInstance = nullptr;
 
-	static __int64 KeyInputCallback(uint64_t key, bool isDown) {
+private:
+	static __int64 KeyInputCallback(void* thisPtr, int key) {
+		if (thisPtr != nullptr) {
+			keyboardInstance = thisPtr;
+		}
+		if (key >= 0 && key < 256) {
+			Game::setKeyState(static_cast<uint32_t>(key), true);
+		}
 
 		static ClickGUI* clickGuiMod = ModuleManager::getModule<ClickGUI>();
-		if (clickGuiMod->isEnabled()) {
-			clickGuiMod->onKeyUpdate((int)key, isDown);
+		if (clickGuiMod != nullptr && clickGuiMod->isEnabled()) {
+			clickGuiMod->onKeyUpdate(key, true);
+			return 0;
+		}
+		if (clickGuiMod != nullptr && key == clickGuiMod->getKeybind()) {
+			clickGuiMod->onKeyUpdate(key, true);
 			return 0;
 		}
 
-		if (Game::canUseMoveKeys()) 
-			ModuleManager::onKeyUpdate((int)key, isDown);
+		if (Game::canUseMoveKeys()) {
+			ModuleManager::onKeyUpdate(key, true);
+		}
 
-		return oFunc(key, isDown);
+		if (oFunc != nullptr) {
+			return oFunc(thisPtr, key);
+		}
+		return 0;
 	}
 public:
 	static void createKeyPress(uint64_t key, bool down) {
-		oFunc(key, down);
+		if (key < 256) {
+			Game::setKeyState(static_cast<uint32_t>(key), down);
+		}
+		if (keyboardInstance == nullptr) {
+			return;
+		}
+		if (down) {
+			if (oFunc != nullptr) {
+				oFunc(keyboardInstance, static_cast<int>(key));
+			}
+		}
+		else {
+			if (oKeyUpFunc != nullptr) {
+				oKeyUpFunc(keyboardInstance, static_cast<int>(key));
+			}
+		}
 	}
 
 	KeyMapHook() {
@@ -30,10 +62,41 @@ public:
 	}
 
 	void onHookRequest() override {
-		uintptr_t keyMapOffset = 0x0;
-		uintptr_t sigOffset = this->address + 7;
-		int offset = *reinterpret_cast<int*>((sigOffset + 3));
-		keyMapOffset = sigOffset + offset + 7;
-		Game::keyMapPtr = (void*)keyMapOffset;
+		Game::keyMapPtr = nullptr;
+	}
+};
+
+class KeyUpHook : public FuncHook {
+private:
+	static __int64 KeyUpCallback(void* thisPtr, int key) {
+		if (thisPtr != nullptr) {
+			KeyMapHook::keyboardInstance = thisPtr;
+		}
+		if (key >= 0 && key < 256) {
+			Game::setKeyState(static_cast<uint32_t>(key), false);
+		}
+
+		static ClickGUI* clickGuiMod = ModuleManager::getModule<ClickGUI>();
+		if (clickGuiMod != nullptr && clickGuiMod->isEnabled()) {
+			clickGuiMod->onKeyUpdate(key, false);
+			return 0;
+		}
+
+		if (Game::canUseMoveKeys()) {
+			ModuleManager::onKeyUpdate(key, false);
+		}
+
+		if (KeyMapHook::oKeyUpFunc != nullptr) {
+			return KeyMapHook::oKeyUpFunc(thisPtr, key);
+		}
+		return 0;
+	}
+public:
+	KeyUpHook() {
+		OriginFunc = (void*)&KeyMapHook::oKeyUpFunc;
+		func = (void*)&KeyUpCallback;
+	}
+
+	void onHookRequest() override {
 	}
 };

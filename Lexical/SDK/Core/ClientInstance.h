@@ -95,6 +95,10 @@ public:
 		return MemoryUtil::CallVFunc<0x0D, LocalPlayer*>(this);
 	}
 
+	GuiData* getGuiData() {
+		return MemoryUtil::CallVFunc<0x13A, GuiData*>(this);
+	}
+
 	void playUI(std::string str, float a1, float a2)
 	{
 		if (this == nullptr)

@@ -13,9 +13,33 @@ std::string FileUtil::getClientPath() {
 #include <windows.h>
 #include <mmsystem.h>
 #include <thread>
+#include <mutex>
+#include <vector>
+#include <atomic>
 #include <iostream>
 #pragma comment(lib, "winmm.lib")   
 #pragma comment(lib, "urlmon.lib")  
+
+static std::vector<std::thread> soundThreads;
+static std::mutex soundMutex;
+static std::atomic<bool> soundClosed{ false };
+
+void FileUtil::closeSound() {
+    soundClosed = true;
+}
+
+void FileUtil::joinSoundThreads() {
+    soundClosed = true;
+    std::vector<std::thread> threads;
+    {
+        std::lock_guard<std::mutex> lock(soundMutex);
+        threads.swap(soundThreads);
+    }
+    for (auto& thread : threads) {
+        if (thread.joinable())
+            thread.join();
+    }
+}
 
 void PlayWithMCI(const std::string& filePath, bool loop) {
     mciSendStringA("close sound", NULL, 0, NULL);
@@ -29,7 +53,9 @@ void PlayWithMCI(const std::string& filePath, bool loop) {
 }
 
 void FileUtil::PlaySoundFromUrl(const std::string& url, float volume, bool loop) {
-    std::thread([url, volume, loop]() {
+    if (soundClosed)
+        return;
+    std::thread soundThread([url, volume, loop]() {
         std::string fileName = "sound_" + std::to_string(time(0)) + ".wav";
         std::string tempPath = std::getenv("TEMP");
         std::string filePath = tempPath + "\\" + fileName;
@@ -44,5 +70,7 @@ void FileUtil::PlaySoundFromUrl(const std::string& url, float volume, bool loop)
         }
 
         PlayWithMCI(filePath, loop);
-        }).detach();
+        });
+    std::lock_guard<std::mutex> lock(soundMutex);
+    soundThreads.push_back(std::move(soundThread));
 }
