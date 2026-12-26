@@ -95,7 +95,8 @@ void HUD::onD2DRender() {
 	}
 
 	if (showDirection) {
-		float rotation = localPlayer->rotation->presentRot.y;
+		ActorRotationComponent* rotComp = localPlayer->getActorRotationComponent();
+		float rotation = rotComp ? rotComp->presentRot.y : 0.f;
 		if (rotation < 0) {
 			rotation += 360.0;
 		}

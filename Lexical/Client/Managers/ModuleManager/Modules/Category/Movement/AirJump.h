@@ -4,5 +4,5 @@
 class AirJump : public Module {
 public:
 	AirJump();
-	void onLevelTick(Level* level) override;
+	void onClientTick() override;
 };

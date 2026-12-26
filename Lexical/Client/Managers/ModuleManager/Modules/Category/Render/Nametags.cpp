@@ -38,10 +38,11 @@ std::string sanitizex(const std::string& text) {
 static bool safeReadActorData(Actor* actor, Vec3<float>& outEyePos, Vec3<float>& outPos, std::string*& outNamePtr) {
 	if (!actor || reinterpret_cast<uintptr_t>(actor) < 0x10000)
 		return false;
+	StateVectorComponent* sv = actor->getStateVectorComponent();
+	if (!sv)
+		return false;
 	__try {
-		if (!actor->stateVector)
-			return false;
-		outPos = actor->stateVector->pos;
+		outPos = sv->pos;
 		outEyePos = actor->getEyePos();
 		outNamePtr = actor->getNameTag();
 		return outNamePtr != nullptr;
@@ -79,7 +80,7 @@ void NameTags::onD2DRender() {
 	bool hasLpStateVec = false;
 	bool hasLpPos = false;
 	hasLpPos = safeReadActorData(lp, lpEyePos, lpPos, lpName);
-	hasLpStateVec = (lp->stateVector != nullptr);
+	hasLpStateVec = (lp->getStateVectorComponent() != nullptr);
 	std::vector<Actor*> actors;
 	if (!safeGetRuntimeActors(lvl, actors)) return;
 	int validCount = 0;

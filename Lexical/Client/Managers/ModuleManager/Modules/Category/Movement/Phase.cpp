@@ -8,7 +8,9 @@ void Phase::onDisable() {
 	if (localPlayer == nullptr)
 		return;
 
-	AABBShapeComponent* aabbShape = localPlayer->aabbShape;
+	AABBShapeComponent* aabbShape = localPlayer->getAABBShapeComponent();
+	if (aabbShape == nullptr)
+		return;
 	AABB& aabb = aabbShape->aabb;
 
 	if (aabb.upper.y == aabb.lower.y)
@@ -20,7 +22,9 @@ void Phase::onLevelTick(Level* level) {
 	if (localPlayer == nullptr)
 		return;
 
-	AABBShapeComponent* aabbShape = localPlayer->aabbShape;
+	AABBShapeComponent* aabbShape = localPlayer->getAABBShapeComponent();
+	if (aabbShape == nullptr)
+		return;
 	AABB& aabb = aabbShape->aabb;
 
 	aabb.upper.y = aabb.lower.y;

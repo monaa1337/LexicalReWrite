@@ -1,4 +1,5 @@
 #include "MCR.h"
+#include "D2D.h"
 #include "../Client/Client.h"
 #include "../SDK/Game.h"
 #include "../Libs/imgui/imgui.h"
@@ -344,27 +345,90 @@ void MCR::drawBox3dFilled(const AABB& aabb, const UIColor& color, const UIColor&
 	}
 }
 
-bool MCR::worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize) {
-	if (!hasLiveMatrices || displaySize.x <= 0.f || displaySize.y <= 0.f)
+static bool tryReadRenderer2670(ClientInstance* ci, glm::mat4& outView, glm::mat4& outProj, Vec3<float>& outOrigin) {
+	if (!ci || reinterpret_cast<uintptr_t>(ci) < 0x10000)
 		return false;
+	__try {
+		uintptr_t ciAddr = reinterpret_cast<uintptr_t>(ci);
+		uintptr_t mcGame = *reinterpret_cast<uintptr_t*>(ciAddr + 0x1D0);
+		if (mcGame < 0x10000)
+			return false;
+		uintptr_t gameRenderer = *reinterpret_cast<uintptr_t*>(mcGame + 0x1680);
+		if (gameRenderer < 0x10000)
+			return false;
+		outView = *reinterpret_cast<glm::mat4*>(gameRenderer + 0x3C0);
+		outProj = *reinterpret_cast<glm::mat4*>(gameRenderer + 0x440);
+		uintptr_t lr = *reinterpret_cast<uintptr_t*>(ciAddr + 0x1F0);
+		if (lr < 0x10000)
+			return false;
+		uintptr_t lrp = *reinterpret_cast<uintptr_t*>(lr + 0x488);
+		if (lrp < 0x10000)
+			return false;
+		outOrigin = *reinterpret_cast<Vec3<float>*>(lrp + 0x660);
+		return true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+bool MCR::worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize) {
+	Vec2<float> size = displaySize;
+	if (size.x <= 0.f || size.y <= 0.f || !std::isfinite(size.x) || !std::isfinite(size.y)) {
+		size = D2D::getWindowSize();
+	}
+	if (size.x <= 0.f || size.y <= 0.f || !std::isfinite(size.x) || !std::isfinite(size.y))
+		return false;
+
+	glm::mat4 viewMat{};
+	glm::mat4 projMat{};
+	Vec3<float> camOrigin{};
+	bool ok = tryReadRenderer2670(Game::clientInstance, viewMat, projMat, camOrigin);
+	if (ok) {
+		ok = std::isfinite(projMat[0][0]) && fabsf(projMat[0][0]) > 0.001f &&
+			std::isfinite(projMat[1][1]) && fabsf(projMat[1][1]) > 0.001f;
+	}
+	if (!ok) {
+		if (!hasLiveMatrices)
+			return false;
+		viewMat = lastViewMatrix;
+		projMat = lastProjMatrix;
+		camOrigin = origin;
+	}
 
 	Vec3<float> rel{
-		pos.x - origin.x,
-		pos.y - origin.y,
-		pos.z - origin.z
+		pos.x - camOrigin.x,
+		pos.y - camOrigin.y,
+		pos.z - camOrigin.z
 	};
 
-	glm::vec4 clip = (lastProjMatrix * lastViewMatrix) * glm::vec4(rel.x, rel.y, rel.z, 1.0f);
-	if (clip.w <= 0.001f)
+	glm::vec4 clip = (projMat * viewMat) * glm::vec4(rel.x, rel.y, rel.z, 1.0f);
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+	static int w2sDbg = 0;
+	if (++w2sDbg >= 240) {
+		w2sDbg = 0;
+		logF("[W2S] ok=%d live=%d orig=(%.1f,%.1f,%.1f) pos=(%.1f,%.1f,%.1f) p00=%.2f p11=%.2f clip=(%.2f,%.2f,%.2f,%.2f) disp=(%.0f,%.0f)",
+			ok ? 1 : 0, hasLiveMatrices ? 1 : 0,
+			camOrigin.x, camOrigin.y, camOrigin.z,
+			pos.x, pos.y, pos.z,
+			projMat[0][0], projMat[1][1],
+			clip.x, clip.y, clip.z, clip.w,
+			size.x, size.y);
+	}
+#endif
+	if (clip.w <= 0.01f)
 		return false;
 
-	clip /= clip.w;
-	if (clip.x < -1.5f || clip.x > 1.5f || clip.y < -1.5f || clip.y > 1.5f)
+	float ndcX = clip.x / clip.w;
+	float ndcY = clip.y / clip.w;
+	if (!std::isfinite(ndcX) || !std::isfinite(ndcY))
+		return false;
+	if (ndcX < -1.2f || ndcX > 1.2f || ndcY < -1.2f || ndcY > 1.2f)
 		return false;
 
 	out = Vec2<float>(
-		(clip.x + 1.0f) * (0.5f * displaySize.x),
-		(1.0f - clip.y) * (0.5f * displaySize.y)
+		(ndcX + 1.0f) * (0.5f * size.x),
+		(1.0f - ndcY) * (0.5f * size.y)
 	);
 	return true;
 }

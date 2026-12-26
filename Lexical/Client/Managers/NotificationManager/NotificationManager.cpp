@@ -4,8 +4,15 @@
 #include "../../Utils/TimerUtil.h"
 
 void NotificationManager::Render() {
+	Vec2<float> windowSize = D2D::getWindowSize();
+	if (windowSize.x <= 0.f || windowSize.y <= 0.f)
+		return;
 
-	Vec2<float> windowSize = Game::clientInstance->guiData->windowSizeReal;	//D2D::getWindowSize();
+	float dt = (D2D::deltaTime > 0.f && D2D::deltaTime < 0.25f) ? D2D::deltaTime : 0.016f;
+	float lerpFactor = dt * 8.f;
+	if (lerpFactor > 1.f)
+		lerpFactor = 1.f;
+
 	float textSize = 1.f;
 	float textPaddingX = 3.f;
 	float textPaddingY = -1.f;
@@ -14,31 +21,35 @@ void NotificationManager::Render() {
 	float offsetX = 12.f;
 	float offsetY = 35.f;
 
-	float posX = offsetX;
 	float posY = windowSize.y - (textHeight + textPaddingY * 2.f) - offsetY;
 
-	for (int i = 0; i < notifList.size(); i++) {
+	std::lock_guard<std::mutex> lock(notifMutex);
+	for (int i = 0; i < (int)notifList.size(); i++) {
 		auto& notif = notifList[i];
+		if (!notif) {
+			notifList.erase(notifList.begin() + i);
+			i--;
+			continue;
+		}
 		std::string message = notif->message;
 		float textWidth = D2D::getTextWidth(message, textSize);
 
-		if (notif->duration == notif->maxDuration) {
+		if (!notif->initialized) {
 			notif->pos = Vec2<float>(windowSize.x, posY);
+			notif->initialized = true;
 		}
 
 		if (notif->duration > 0.f) {
 			Vec2<float> posTo = Vec2<float>(windowSize.x - offsetX - textWidth - (textPaddingX * 2.f), posY);
-			notif->pos.x = Math::lerp(notif->pos.x, posTo.x, D2D::deltaTime * 8.f);
-			notif->pos.y = Math::lerp(notif->pos.y, posTo.y, D2D::deltaTime * 8.f);
-			notif->duration -= D2D::deltaTime;
+			notif->pos.x = Math::lerp(notif->pos.x, posTo.x, lerpFactor);
+			notif->pos.y = Math::lerp(notif->pos.y, posTo.y, lerpFactor);
+			notif->duration -= dt;
 		}
 		else {
 			if (notif->pos.x < windowSize.x) {
-				//notif->pos.x = Math::lerp(notif->pos.x, windowSize.x + textPaddingX, D2D::deltaTime * 8.f);
 				notif->pos.x += notif->vel.x;
-				notif->pos.y = Math::lerp(notif->pos.y, posY, D2D::deltaTime * 8.f);
-
-				notif->vel.x += D2D::deltaTime * 30.f;
+				notif->pos.y = Math::lerp(notif->pos.y, posY, lerpFactor);
+				notif->vel.x += dt * 30.f;
 			}
 			else {
 				delete notif;
@@ -48,7 +59,10 @@ void NotificationManager::Render() {
 			}
 		}
 
-		float anim = (windowSize.x - notif->pos.x) / (windowSize.x - (windowSize.x - offsetX - textWidth - (textPaddingX * 2.f)));
+		float denom = offsetX + textWidth + (textPaddingX * 2.f);
+		float anim = (denom > 0.001f) ? (windowSize.x - notif->pos.x) / denom : 0.f;
+		if (anim < 0.f)
+			anim = 0.f;
 		if (anim > 1.f)
 			anim = 1.f;
 
