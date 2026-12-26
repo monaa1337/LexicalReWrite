@@ -10,3 +10,5 @@ only working with MCBE Version latest
 there isnt a single solid base source available right now
 
 ## Contributors: Teaxte & Mona 
+Teaxte: Founder of Zxky
+Mona: Founder of Vex.sm
