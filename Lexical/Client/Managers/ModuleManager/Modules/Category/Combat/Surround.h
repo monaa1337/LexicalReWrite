@@ -27,6 +27,7 @@ private:
 	void predictBlock(Vec3<float> pos);
 public:
 	Surround();
+	virtual void onClientTick() override;
 	virtual void onNormalTick(LocalPlayer* actor) override;
 	void onMoveTick();
 	virtual void onSendPacket(Packet* packet) override;

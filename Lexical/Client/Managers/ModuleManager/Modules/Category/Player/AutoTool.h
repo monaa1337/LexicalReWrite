@@ -6,5 +6,6 @@ private:
 	int getBestDestoryItemSlot(Block* block);
 public:
 	AutoTool();
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 };

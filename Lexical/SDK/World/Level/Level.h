@@ -2,6 +2,7 @@
 #include "../../../Utils/MemoryUtil.h"
 #include "../../Network/PacketSender.h"
 #include "../Physical/HitResult.h"
+#include "../../Offsets.hpp"
 #include <vector>
 
 class Actor;
@@ -39,7 +40,7 @@ public:
 		return sortedPairs;
 	}
 	std::unordered_map<mcUUID, PlayerListEntry>& getPlayerMap() {
-		return hat::member_at<std::unordered_map<mcUUID, PlayerListEntry>>(this, 0x1BC8);
+		return hat::member_at<std::unordered_map<mcUUID, PlayerListEntry>>(this, Offsets::Level::playerMap);
 	}
 	struct RawActorVector {
 		Actor** begin = nullptr;
@@ -53,7 +54,7 @@ public:
 			return false;
 		RawActorVector raw;
 		__try {
-			MemoryUtil::CallVFunc<0x145, RawActorVector*>(lvl, &raw);
+			MemoryUtil::CallVFunc<Offsets::Level::vtGetRuntimeActorList, RawActorVector*>(lvl, &raw);
 			if (!raw.begin || reinterpret_cast<uintptr_t>(raw.begin) < 0x10000 || raw.end < raw.begin)
 				return false;
 			ptrdiff_t count = raw.end - raw.begin;
@@ -104,10 +105,10 @@ public:
 
 
 	PacketSender* getPacketSender() {
-		return MemoryUtil::CallVFunc<281, PacketSender*>(this);
+		return MemoryUtil::CallVFunc<Offsets::Level::vtGetPacketSender, PacketSender*>(this);
 	}
 
 	HitResult* getHitResult() {
-		return MemoryUtil::CallVFunc<0x14F, HitResult*>(this); // 1.26.70.3: 0x14F
+		return MemoryUtil::CallVFunc<Offsets::Level::vtGetHitResult, HitResult*>(this);
 	}
 };

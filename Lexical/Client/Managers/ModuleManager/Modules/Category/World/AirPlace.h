@@ -14,6 +14,8 @@ private:
 public:
 	AirPlace();
 
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 	void onLevelRender() override;
+	void onD2DRender() override;
 };

@@ -4,22 +4,23 @@
 #include "Inventory/PlayerInventory.h"
 #include "Inventory/Transaction/InventoryTransactionManager.h"
 #include "Inventory/Transaction/ComplexInventoryTransaction.h"
+#include "../Offsets.hpp"
 
 class Player : public Mob {
 public:
-	CLASS_MEMBER(PlayerInventory*, playerInventory, 0x5F8); // 1.26.70.3 (was 0x5E0 / 0x760)
-	CLASS_MEMBER(GameMode*, gameMode, 0xEC8);
+	CLASS_MEMBER(PlayerInventory*, playerInventory, Offsets::Player::supplies);
+	CLASS_MEMBER(GameMode*, gameMode, Offsets::Player::gameMode);
 public:
 	InventoryTransactionManager* getTransactionManager() {
-		return reinterpret_cast<InventoryTransactionManager*>((uintptr_t)(this) + 0xE98);
+		return reinterpret_cast<InventoryTransactionManager*>((uintptr_t)(this) + Offsets::Player::transactionManager);
 	}
-	 void playEmote(std::string const& sex, bool t){
-		return MemoryUtil::CallVFunc<70, void, std::string const&, bool>(this, sex, t);
+	void playEmote(std::string const& sex, bool t) {
+		return MemoryUtil::CallVFunc<Offsets::Player::vtPlayEmote, void, std::string const&, bool>(this, sex, t);
 	}
 	void setSprinting(bool shouldSprint) {
-		MemoryUtil::CallVFunc<0x8E, void, bool>(this, shouldSprint);
+		MemoryUtil::CallVFunc<Offsets::Player::vtSetSprinting, void, bool>(this, shouldSprint);
 	}
 	int getItemUseDuration() {
-		return MemoryUtil::CallVFunc<0x95, int>(this);
+		return MemoryUtil::CallVFunc<Offsets::Player::vtGetItemUseDuration, int>(this);
 	}
 };

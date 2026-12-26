@@ -1,5 +1,6 @@
 #pragma once
 #include "../FuncHook.h"
+#include "../../../../../SDK/Signatures.hpp"
 #include <libhat/Access.hpp>
 
 class GetCameraComponentHook : public FuncHook {
@@ -9,7 +10,7 @@ private:
 
 	static void* GetCameraComponentCallback(__int64 a1, __int64 a2) {
 		void* result = oFunc(a1, a2);
-		static void* cameraDistanceCall = reinterpret_cast<void*>(MemoryUtil::findSignature("48 85 C0 74 06 F3 44 0F"));
+		static void* cameraDistanceCall = reinterpret_cast<void*>(Signatures::scanPattern(Signatures::Patterns::GetCameraComponent_distanceCall));
 		if (_ReturnAddress() == cameraDistanceCall && result != nullptr) {
 			static CameraTweaks* cameraTweaksMod = ModuleManager::getModule<CameraTweaks>();
 			float& cameraDistance = hat::member_at<float>(result, 0x14);

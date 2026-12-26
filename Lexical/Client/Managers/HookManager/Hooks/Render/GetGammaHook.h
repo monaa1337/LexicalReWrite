@@ -13,7 +13,7 @@ private:
 			uintptr_t* info = *reinterpret_cast<uintptr_t**>(reinterpret_cast<uintptr_t>(entry) + 0x8);
 			if (!info || reinterpret_cast<uintptr_t>(info) < 0x10000)
 				return false;
-			auto* raw = reinterpret_cast<const uint8_t*>(info) + 0x158;
+			auto* raw = reinterpret_cast<const uint8_t*>(info) + 0x1A8;
 			size_t len = *reinterpret_cast<const size_t*>(raw + 16);
 			size_t cap = *reinterpret_cast<const size_t*>(raw + 24);
 			if (len == 0 || len >= outBufSize || cap < len || cap > 512)
@@ -23,7 +23,20 @@ private:
 				return false;
 			memcpy(outBuf, ptr, len);
 			outBuf[len] = '\0';
-			*outBoolSetting = reinterpret_cast<bool*>(reinterpret_cast<uintptr_t>(entry) + 16);
+			*outBoolSetting = reinterpret_cast<bool*>(reinterpret_cast<uintptr_t>(entry) + 0x10);
+			return true;
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER) {
+			return false;
+		}
+	}
+
+	static bool tryReadListEntry(uintptr_t** list, uint16_t idx, uintptr_t*& outEntry) {
+		outEntry = nullptr;
+		if (!list)
+			return false;
+		__try {
+			outEntry = list[idx];
 			return true;
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER) {
@@ -35,15 +48,18 @@ private:
 
 		static bool initPtr = false;
 		if (!initPtr && a1 != 0) {
-			uintptr_t** list = (uintptr_t**)a1;
+			uintptr_t** list = reinterpret_cast<uintptr_t**>(a1 + 0x20);
 			ChunkBorders* chunkBordersMod = ModuleManager::getModule<ChunkBorders>();
 			NoRender* noRenderMod = ModuleManager::getModule<NoRender>();
 
 			int obtainedSettings = 0;
 			char nameBuf[128]{};
-			for (uint16_t i = 3; i < 450; i++) {
+			for (uint16_t i = 0; i < 837; i++) {
 				bool* boolSetting = nullptr;
-				if (!tryReadOptionName(list[i], nameBuf, sizeof(nameBuf), &boolSetting))
+				uintptr_t* entry = nullptr;
+				if (!tryReadListEntry(list, i, entry))
+					break;
+				if (!tryReadOptionName(entry, nameBuf, sizeof(nameBuf), &boolSetting))
 					continue;
 
 				if (chunkBordersMod && strcmp(nameBuf, "options.dev_showChunkMap") == 0) {

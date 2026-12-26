@@ -114,12 +114,24 @@ Vec3<float> sideBlocks[9] = {
     Vec3<float>(0, -1, -1),
     Vec3<float>(0, -1, 0),
 };
+void Surround::onClientTick() {
+    LocalPlayer* lp = Game::getLocalPlayer();
+    if (!lp)
+        return;
+    onNormalTick(lp);
+}
+
 void Surround::onNormalTick(LocalPlayer* actor) {
     LocalPlayer* localPlayer = Game::getLocalPlayer();
-    if (localPlayer == nullptr) return;
+    if (localPlayer == nullptr || localPlayer->playerInventory == nullptr || localPlayer->playerInventory->container == nullptr || Game::clientInstance == nullptr || Game::clientInstance->getRegion() == nullptr)
+        return;
+
+    AABBShapeComponent* shape = localPlayer->getAABBShapeComponent();
+    if (!shape)
+        return;
 
     Vec3<float> playerPos = localPlayer->getPos().sub(Vec3<float>(0.f, 1.f, 0.f));
-    AABB playerAABB = localPlayer->getaabbShape()->aabb;
+    AABB playerAABB = shape->aabb;
     delaytickjk++;
     if (delaytickjk < delay) return;
     delaytickjk = 0;

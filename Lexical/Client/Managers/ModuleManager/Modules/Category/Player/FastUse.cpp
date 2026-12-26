@@ -6,15 +6,22 @@ FastUse::FastUse() : Module("FastUse", "Allows you to use items at very high spe
 	registerSetting(new BoolSetting("OnlyXP", "Only fast use for xp bottle", &onlyXP, false));
 }
 
+void FastUse::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp)
+		return;
+	onNormalTick(lp);
+}
+
 void FastUse::onNormalTick(LocalPlayer* localPlayer) {
-	if (!Game::canUseMoveKeys())
+	if (!localPlayer || !localPlayer->gameMode || !Game::canUseMoveKeys())
 		return;
 
 	if (!Game::isRightClickDown())
 		return;
 
 	ItemStack* carriedItem = localPlayer->getCarriedItem();
-	if (carriedItem->isValid() && carriedItem->item.get()->isThrowable()) {
+	if (carriedItem && carriedItem->isValid() && carriedItem->item.get() && carriedItem->item.get()->isThrowable()) {
 		if (onlyXP && carriedItem->item.get()->itemId != 524)
 			return;
 

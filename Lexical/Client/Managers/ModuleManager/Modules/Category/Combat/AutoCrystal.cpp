@@ -50,10 +50,14 @@ bool AutoCrystal::isPlaceValid(const BlockPos& blockPos, Actor* actor) {
 	Vec3 blockTopPos(blockPos.x + 1, blockPos.y + 2, blockPos.z + 1);
 	const AABB blockAABB(blockBasePos.toFloat(), blockTopPos.toFloat());
 	for (Actor* entity : entityList) {
-		if (entity->getActorTypeComponent()->id == 71) continue;
-		AABB entityAABB = entity->aabbShape->aabb;
-		if (entity->getActorTypeComponent()->id == 319 || entity == Game::getLocalPlayer()) {
-			Vec3 pos = entity->stateVector->pos;
+		if (!entity) continue;
+		ActorTypeComponent* type = entity->getActorTypeComponent();
+		if (type && type->id == 71) continue;
+		AABBShapeComponent* shape = entity->getAABBShapeComponent();
+		if (!shape) continue;
+		AABB entityAABB = shape->aabb;
+		if ((type && type->id == 319) || entity == Game::getLocalPlayer()) {
+			Vec3<float> pos = entity->getPos();
 			entityAABB.lower = Vec3(pos.x - 0.3f, pos.y - 1.6f, pos.z - 0.3f);
 			entityAABB.upper = Vec3(pos.x + 0.3f, pos.y, pos.z + 0.3f);
 
@@ -151,28 +155,38 @@ void AutoCrystal::breakCrystal(GameMode* gm) {
 	}
 }
 
+void AutoCrystal::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp)
+		return;
+	onNormalTick(lp);
+}
+
 void AutoCrystal::onNormalTick(LocalPlayer* localPlayer) {
+	if (!localPlayer || !localPlayer->level || !localPlayer->gameMode || !Game::clientInstance || !Game::clientInstance->getRegion())
+		return;
 	targetList.clear();
 	entityList.clear();
 	placeList.clear();
 	breakList.clear();
-	if (!multiTask && Game::getLocalPlayer()->getItemUseDuration() > 0) return;
-	for (Actor* actor : Game::getLocalPlayer()->getlevel()->getRuntimeActorList()) {
+	if (!multiTask && localPlayer->getItemUseDuration() > 0) return;
+	const auto& actors = localPlayer->level->getRuntimeActorListRef();
+	for (Actor* actor : actors) {
 		if (!actor) continue;
 		entityList.push_back(actor);
-		if (!TargetUtil::isTargetValid(actor)) continue;
-		if (actor->getEyePos().dist(Game::getLocalPlayer()->getEyePos()) > targetRange) continue;
+		if (!TargetUtil::isTargetValid(actor, false, (float)targetRange)) continue;
+		if (actor->getEyePos().dist(localPlayer->getEyePos()) > targetRange) continue;
 		targetList.push_back(actor);
 	}
-	if (selfTest) targetList.push_back(Game::getLocalPlayer());
+	if (selfTest) targetList.push_back(localPlayer);
 	if (targetList.empty()) return;
 	std::sort(targetList.begin(), targetList.end(), TargetUtil::sortByDist);
 	if (place) generatePlacement(targetList[0]);
 	if (explode) getCrystals(targetList[0]);
 	const int oldSlot = InventoryUtils::getSelectedSlot();
 	if (swap) InventoryUtils::SwitchTo(InventoryUtils::getItem(720));
-	if (place) placeCrystal(Game::getLocalPlayer()->gameMode);
-	if (explode) breakCrystal(Game::getLocalPlayer()->gameMode);
+	if (place) placeCrystal(localPlayer->gameMode);
+	if (explode) breakCrystal(localPlayer->gameMode);
 	if (switchBack) InventoryUtils::SwitchTo(oldSlot);
 }
 

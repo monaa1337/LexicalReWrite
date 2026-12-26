@@ -1,5 +1,6 @@
 #pragma once
 #include "../../FuncHook.h"
+#include "../../../../../../SDK/Signatures.hpp"
 
 class ActorLerpMotionHook : public FuncHook {
 private:
@@ -10,7 +11,7 @@ private:
 
 		static Velocity* velocityMod = ModuleManager::getModule<Velocity>();
 		if (velocityMod->isEnabled() && Game::getLocalPlayer() == _this) {
-			static uintptr_t networkSenderAddr = MemoryUtil::findSignature("48 8D 57 38 48 8B CE 48");
+			static uintptr_t networkSenderAddr = Signatures::scanPattern(Signatures::Patterns::ActorLerpMotion_networkSender);
 			static void* networkSender = networkSenderAddr != 0 ? reinterpret_cast<void*>(networkSenderAddr + 0x14) : nullptr;
 			if (networkSender != nullptr && _ReturnAddress() == networkSender) {
 				float hPercent = velocityMod->horizontal / 100.f;

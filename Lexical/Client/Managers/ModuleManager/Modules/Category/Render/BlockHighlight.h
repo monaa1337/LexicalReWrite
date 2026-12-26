@@ -13,4 +13,5 @@ public:
 	BlockHighlight();
 
 	void onLevelRender() override;
+	void onD2DRender() override;
 };

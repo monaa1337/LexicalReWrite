@@ -1,8 +1,9 @@
 #pragma once
 #include "Container.h"
+#include "../../Offsets.hpp"
 
 class PlayerInventory {
 public:
-	CLASS_MEMBER(int32_t, selectedSlot, 0x10);
-	CLASS_MEMBER(Container*, container, 0xC0);
+	CLASS_MEMBER(int32_t, selectedSlot, Offsets::PlayerInventory::selectedSlot);
+	CLASS_MEMBER(Container*, container, Offsets::PlayerInventory::container);
 };

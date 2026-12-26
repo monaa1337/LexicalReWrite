@@ -8,5 +8,6 @@ public:
 	int downKey = VK_SHIFT;
 	ElytraFly();
 
+	virtual void onClientTick() override;
 	virtual void onNormalTick(LocalPlayer* actor) override;
 };

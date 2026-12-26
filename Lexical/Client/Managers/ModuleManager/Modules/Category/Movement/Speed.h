@@ -9,5 +9,6 @@ protected:
 	int mode = 0;
 public:
 	Speed();
-	virtual void onNormalTick(LocalPlayer* actor);
+	virtual void onClientTick() override;
+	virtual void onNormalTick(LocalPlayer* actor) override;
 };

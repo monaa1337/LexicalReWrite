@@ -28,6 +28,8 @@
 #include "Hooks/World/Level/LevelTickHook.h"
 #include "Hooks/DirectX/PresentHook.h"
 #include "Hooks/DirectX/ResizeBuffersHook.h"
+#include "../../../SDK/Offsets.hpp"
+#include "../../../SDK/Signatures.hpp"
 
 #include <kiero.h>
 
@@ -47,8 +49,8 @@ void HookManager::init() {
 
 	{
 		uintptr_t** PlayerVTable = (uintptr_t**)Addresses::PlayerVTable;
-		RequestHook<ActorSwingHook>(PlayerVTable, 0x6D);
-		RequestHook<MobSwingDurationHook>("56 57 53 48 83 EC 20 89 D3 48 89 CE BA 03 00 00 00");
+		RequestHook<ActorSwingHook>(PlayerVTable, Offsets::Actor::vtSwing);
+		RequestHook<MobSwingDurationHook>(Signatures::Patterns::Mob_getCurrentSwingDuration);
 	}
 
 	if (Addresses::bgfx_d3d12_flip != 0) {

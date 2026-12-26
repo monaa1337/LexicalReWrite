@@ -10,5 +10,6 @@ private:
 	int tickDelay = 0;
 public:
 	FastUse();
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 };

@@ -7,5 +7,6 @@ private:
 	bool wasHorizontalCollision = false;
 public:
 	Spider();
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 };

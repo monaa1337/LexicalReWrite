@@ -9,5 +9,6 @@ private:
 public:
 	Hitbox();
 
-	void onNormalTick(LocalPlayer* localPlayer);
+	void onClientTick() override;
+	void onNormalTick(LocalPlayer* localPlayer) override;
 };

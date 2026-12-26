@@ -34,8 +34,12 @@ private:
 	}
 
 	static void ScreenView_SetUpAndRenderCallback(ScreenView* _this, MinecraftUIRenderContext* renderCtx) {
-		if (renderCtx != nullptr && renderCtx->clientInstance != nullptr)
+		if (renderCtx != nullptr && renderCtx->clientInstance != nullptr) {
 			Game::clientInstance = renderCtx->clientInstance;
+			if (Client::isInitialized()) {
+				Client::flushChatQueue();
+			}
+		}
 
 		oFunc(_this, renderCtx);
 

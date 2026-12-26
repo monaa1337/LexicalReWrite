@@ -10,5 +10,6 @@ private:
 
 public:
 	Fly();
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 };

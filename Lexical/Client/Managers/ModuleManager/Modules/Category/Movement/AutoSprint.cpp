@@ -8,12 +8,15 @@ std::string AutoSprint::getModeText() {
 	return modeEnum->enumList[mode];
 }
 
-void AutoSprint::onNormalTick(LocalPlayer* localPlayer) {
-	if (!Game::canUseMoveKeys())
+void AutoSprint::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp)
 		return;
+	onNormalTick(lp);
+}
 
-	bool isSprinting = localPlayer->getStatusFlag(ActorFlags::Sprinting);
-	if (isSprinting)
+void AutoSprint::onNormalTick(LocalPlayer* localPlayer) {
+	if (!localPlayer || !Game::canUseMoveKeys())
 		return;
 
 	if (mode == 0) {
