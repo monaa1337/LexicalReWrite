@@ -32,11 +32,12 @@
 #include "EntityIdTraits.h"
 #include "EntityID.h"
 #include "EntityContext.h"
+#include "EnttLookup.h"
 
 class Actor {
 public:
-    CLASS_MEMBER(Level*, level, 0x200); // 1.26.70.3: Actor_level
-    CLASS_MEMBER(StateVectorComponent*, stateVector, 0x290);
+    CLASS_MEMBER(Level*, level, 0x200);
+    CLASS_MEMBER(StateVectorComponent*, stateVector, 0x248);
     CLASS_MEMBER(AABBShapeComponent*, aabbShape, 0x298);
     CLASS_MEMBER(ActorRotationComponent*, rotation, 0x2A0);
     CLASS_MEMBER(bool, isDestroying, 0x19F0);
@@ -97,6 +98,9 @@ public:
     }
 
     ActorTypeComponent* getActorTypeComponent() {
+        ActorTypeComponent* comp = EnttLookup::tryGet<ActorTypeComponent>(this, EnttLookup::HASH_ACTOR_TYPE);
+        if (comp)
+            return comp;
         using func_t = ActorTypeComponent*(__cdecl*)(__int64, __int64);
         func_t Func = (func_t)(Addresses::try_getActorTypeComponent);
         if (!Func)
@@ -131,6 +135,9 @@ public:
     }
 
     RenderPositionComponent* getRenderPositionComponent() {
+        RenderPositionComponent* comp = EnttLookup::tryGet<RenderPositionComponent>(this, EnttLookup::HASH_RENDER_POSITION);
+        if (comp)
+            return comp;
         using func_t = RenderPositionComponent*(__cdecl*)(__int64, __int64);
         func_t Func = (func_t)(Addresses::try_getRenderPositionComponent);
         if (!Func)
@@ -138,6 +145,18 @@ public:
         __int64 a1 = *(__int64*)((__int64)this + 0x10);
         __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
         return Func(a1, a2);
+    }
+
+    StateVectorComponent* getStateVectorComponent() {
+        return EnttLookup::tryGet<StateVectorComponent>(this, EnttLookup::HASH_STATE_VECTOR);
+    }
+
+    AABBShapeComponent* getAABBShapeComponent() {
+        return EnttLookup::tryGet<AABBShapeComponent>(this, EnttLookup::HASH_AABB_SHAPE);
+    }
+
+    ActorRotationComponent* getActorRotationComponent() {
+        return EnttLookup::tryGet<ActorRotationComponent>(this, EnttLookup::HASH_ACTOR_ROTATION);
     }
 
     RuntimeIDComponent* getRuntimeIDComponent() {
@@ -161,10 +180,10 @@ public:
     static bool tryReadPos(Actor* a, Vec3<float>& outPos) {
         if (!a || reinterpret_cast<uintptr_t>(a) < 0x10000)
             return false;
+        StateVectorComponent* sv = EnttLookup::tryGet<StateVectorComponent>(a, EnttLookup::HASH_STATE_VECTOR);
+        if (!sv)
+            return false;
         __try {
-            StateVectorComponent* sv = a->stateVector;
-            if (!sv || reinterpret_cast<uintptr_t>(sv) < 0x10000)
-                return false;
             outPos = sv->pos;
             return true;
         }

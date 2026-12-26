@@ -16,7 +16,7 @@ void Client::DisplayClientMessage(const char* fmt, ...) {
 	vsprintf_s(message, 300, fmt, arg);
 	va_end(arg);
 
-	NotificationManager::addNotification(std::string(message), 5.f); // safe output
+	NotificationManager::addNotification(std::string(message), 5.f);
 #if defined(_DEBUG) || defined(LEXICAL_DEBUG)
 	logF("[CHAT] %s", message);
 #endif

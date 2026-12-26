@@ -31,14 +31,17 @@ static bool safeTracerW2S(ClientInstance* ci, const Vec3<float>& worldPos, Vec2<
 void Tracer::onLevelRender() {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
 	Tessellator* tessellator = MCR::tessellator;
-	if (!localPlayer || !localPlayer->level || !localPlayer->rotation || !tessellator || !MCR::screenCtx || !MCR::blendMaterial)
+	if (!localPlayer || !localPlayer->level || !tessellator || !MCR::screenCtx || !MCR::blendMaterial)
+		return;
+	ActorRotationComponent* rot = localPlayer->getActorRotationComponent();
+	if (!rot)
 		return;
 	ClientInstance* ci = Game::clientInstance;
 	if (!ci || !ci->getLevelRenderer() || !ci->getLevelRenderer()->levelRendererPlayer)
 		return;
 
-	float calcYaw = (localPlayer->rotation->presentRot.y + 90.f) * (PI / 180.f);
-	float calcPitch = (localPlayer->rotation->presentRot.x) * -(PI / 180.f);
+	float calcYaw = (rot->presentRot.y + 90.f) * (PI / 180.f);
+	float calcPitch = (rot->presentRot.x) * -(PI / 180.f);
 	Vec3<float> moveVec;
 	moveVec.x = cos(calcYaw) * cos(calcPitch) * 0.2f;
 	moveVec.y = sin(calcPitch) * 0.2f;

@@ -67,7 +67,8 @@ bool TargetUtil::isTargetValid(Actor* target, bool isMob, float rangeCheck) {
 	AntiBot* antiBot = ModuleManager::getModule<AntiBot>();
 	if (antiBot != nullptr && antiBot->isEnabled()) {
 		if (nameTag == nullptr || nameTag->length() <= 1 || nameTag->find("game selector") != std::string::npos) return false;
-		if (target->aabbShape != nullptr && target->aabbShape->width >= 0.70f && target->aabbShape->width <= 0.80f && target->aabbShape->height >= 2.0f && target->aabbShape->height <= 2.2f) return false;
+		AABBShapeComponent* shape = target->getAABBShapeComponent();
+		if (shape != nullptr && shape->width >= 0.70f && shape->width <= 0.80f && shape->height >= 2.0f && shape->height <= 2.2f) return false;
 	}
 
 	ActorTypeComponent* actorTypeComponent = target->getActorTypeComponent();

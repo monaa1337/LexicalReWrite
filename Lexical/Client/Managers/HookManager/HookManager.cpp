@@ -35,8 +35,6 @@ void HookManager::init() {
 	MH_Initialize();
 
 	RequestHook<SendChatMessageHook>(Addresses::ClientInstanceScreenModel_sendChatMessage);
-	RequestHook<KeyMapHook>(Addresses::KeyPressFunc);
-	RequestHook<KeyUpHook>(Addresses::KeyUpFunc);
 	RequestHook<KeyMouseHook>(Addresses::KeyMouseFunc);
 	RequestHook<CursorLockHook>(Addresses::AppPlatform_lockCursor);
 	RequestHook<CursorReleaseHook>(Addresses::AppPlatform_releaseCursor);

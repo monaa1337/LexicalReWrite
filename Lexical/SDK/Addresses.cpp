@@ -75,7 +75,7 @@ uintptr_t Addresses::ComplexInventoryTransactionVTable = 0;
 uintptr_t Addresses::bgfx_d3d12_flip = 0;
 
 void Addresses::init() {
-	ClientInstance_update = 0;
+	ClientInstance_update = MemoryUtil::findSignature("55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC 08 05 00 00 48 8D AC 24 ? ? ? ? 0F 29 B5 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 45 89 C6 89 D3"); // ci upd
 	ClientInstanceScreenModel_sendChatMessage = MemoryUtil::getFuncFromCall(MemoryUtil::findSignature("E8 ? ? ? ? 3C ? 75 ? 48 8B 8E ? ? ? ? 48 C7 45 ? ? ? ? ? 48 8B 01 48 8B 40 ? 48 8D 55 ? FF 15 ? ? ? ? 90 48 8B 4D"));
 	Options_getGamma = MemoryUtil::findSignature("48 83 EC 38 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 01 48 8B 40 08 48 8D 54 24 ? 41 B8 32 00 00 00");
 	Options_getViewPerspective = MemoryUtil::findSignature("48 83 EC 38 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 01 48 8B 40 08 48 8D 54 24 ? 41 B8 03 00 00 00");
@@ -86,8 +86,8 @@ void Addresses::init() {
 	ItemRenderer_renderGuiItemNew = MemoryUtil::getFuncFromCall(MemoryUtil::findSignature("E8 ? ? ? ? 90 48 8D 55 ? 4C 8D 85 ? ? ? ? 48 89 F1 E8 ? ? ? ? 90 80 BF"));
 	Tessellator_begin = MemoryUtil::findSignature("56 57 55 53 48 83 EC ? 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 80 B9 ? ? ? ? ? 0F 85 ? ? ? ? 48 89 CE 80 B9");
 	Tessellator_vertex = MemoryUtil::findSignature("41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ? 44 0F 29 4C 24 ? 44 0F 29 44 24 ? 0F 29 7C 24 ? 0F 29 74 24 ? 8B 81");
-	Tessellator_color = 0;
-	MobEquipmentPacket_MobEquipmentPacket = 0;
+	Tessellator_color = MemoryUtil::findSignature("80 B9 ? ? ? ? ? 0F 85 ? ? ? ? F3 0F 10 05 ? ? ? ? F3 0F 59 C8"); // tess color
+	MobEquipmentPacket_MobEquipmentPacket = MemoryUtil::findSignature("55 41 56 56 57 53 48 81 EC 90 00 00 00 48 8D AC 24 ? ? ? ? 48 C7 45 ? ? ? ? ? 44 89 CF"); // pkt builder
 	MeshHelpers_renderMeshImmediately = MemoryUtil::findSignature("55 41 57 41 56 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 80 BA ? ? ? ? ? 0F 85 ? ? ? ? 4C 89 CF");
 	LevelRenderer_renderLevel = MemoryUtil::getFuncFromCall(MemoryUtil::findSignature("E8 ? ? ? ? 31 FF 48 8B 86 ? ? ? ? 48 85 C0 75"));
 	LevelRendererPlayer_getFov = MemoryUtil::findSignature("56 57 53 48 83 EC ? 44 0F 29 44 24 50 0F 29 7C 24 40 0F 29 74 24 30 44 89 C3 0F 28 F1");
@@ -102,9 +102,9 @@ void Addresses::init() {
 	try_getRuntimeIDComponent = 0;
 	Actor_calculateAttackDamage = 0;
 	Actor_getNameTag = MemoryUtil::findSignature("56 48 83 EC ? 48 8B 81 ? ? ? ? 48 85 C0 74 ? 8B 50 ? 48 8B 08 29 CA 81 E2 ? ? ? ? 48 8D 05");
-	Actor_getEffect = 0;
+	Actor_getEffect = MemoryUtil::findSignature("48 83 EC 28 8B 42 ? 48 8B 51"); // get effect
 	Actor_hasEffect = 0;
-	Actor_setPos = MemoryUtil::findSignature("56 57 48 83 EC 28 48 89 D6 48 89 CF 66 0F 6E 02"); // 1.26.70.3 IDA verified ("1 Actor _setPos")
+	Actor_setPos = MemoryUtil::findSignature("56 57 48 83 EC 28 48 89 D6 48 89 CF 66 0F 6E 02"); // 1 Actor _setPos
 	ActorCollision_hasHorizontalCollision = 0;
 	ActorCollision_setOnGround = 0;
 	GameMode_baseUseItem = 0;
@@ -112,16 +112,16 @@ void Addresses::init() {
 	BlockSource_getSeenPercent = 0;
 	MobEffectInstance_getDisplayName = 0;
 	InventoryAction_Constructor = 0;
-	InventoryTransaction_addAction = 0;
+	InventoryTransaction_addAction = MemoryUtil::findSignature("55 41 57 41 56 41 54 56 57 53 48 81 EC 60 02 00 00 48 8D AC 24 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 48 89 D7 48 89 CE 8B 02"); // tx addAction
 	InventoryTransactionManager_addAction = 0;
-	ItemStackBase_CopyConstructor = 0;
-	ItemStack_EMPTY_ITEM = 0;
+	ItemStackBase_CopyConstructor = MemoryUtil::findSignature("55 56 57 48 81 EC 80 00 00 00 48 8D AC 24 ? ? ? ? 48 C7 45 ? ? ? ? ? 48 89 D6 48 8D 05 ? ? ? ? 48 89 01"); // copy ctor
+	ItemStack_EMPTY_ITEM = (uintptr_t)MemoryUtil::getVtableFromSig("48 89 05 ? ? ? ? 0F B6 05 ? ? ? ? FE C8 3C FD 77 ? 48 8D 0D ? ? ? ?"); // empty item
 	ItemStackBase_isBlock = 0;
 	ItemStack_getDestroySpeed = 0;
-	Item_getDamageValue = MemoryUtil::findSignature("56 57 48 83 EC ? 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 41 ? 48 85 C0 74 ? 48 83 38"); // 1.26.70.3 ItemStackBase::getDamageValue
-	NetworkItemStackDescriptor_Constructor = 0;
+	Item_getDamageValue = MemoryUtil::findSignature("56 57 48 83 EC ? 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 41 ? 48 85 C0 74 ? 48 83 38"); // ItemStackBase::getDamageValue
+	NetworkItemStackDescriptor_Constructor = MemoryUtil::findSignature("55 56 57 53 48 83 EC 68 48 8D 6C 24 ? 48 C7 45 ? ? ? ? ? 48 89 D6 48 89 CB 0F B6 7A"); // NISD ctor
 	MinecraftPackets_createPacket = MemoryUtil::findSignature("56 48 83 EC ? 48 89 CE 81 FA");
-	InventoryTransactionPacket_Constructor = 0;
+	InventoryTransactionPacket_Constructor = MemoryUtil::findSignature("55 56 57 53 48 81 EC B8 01 00 00 48 8D AC 24 ? ? ? ? 0F 29 B5 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 48 89 CE"); // ITP ctor
 	KeyPressFunc = MemoryUtil::findSignature("55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 48 C7 45 30 FE FF FF FF 41 89 D4");
 	KeyUpFunc = MemoryUtil::findSignature("55 41 57 41 56 41 55 41 54 56 57 53 48 83 EC ? 48 8D 6C 24 70 48 C7 45 00 FE FF FF FF 41 89 D7");
 	KeyMouseFunc = MemoryUtil::findSignature("41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ? 44 89 CF 44 89 C3 89 D5 48 89 CE 44 8B B4 24");
@@ -136,16 +136,16 @@ void Addresses::init() {
 	Level_getHitResult = MemoryUtil::findSignature("48 8B 81 ? ? ? ? C3 CC CC CC CC CC CC CC CC 55 56 57 53 48 83 EC ? 48 8D 6C 24 30 48 C7 45 00 FE FF FF FF 48 89 CE");
 	Level_getLiquidHitResult = MemoryUtil::findSignature("B8 88 00 00 00 48 03 81 ? ? ? ? C3");
 	GetCameraComponent = 0;
-	CauseHurtCamFunc = 0;
-	MobEffectListPtr = 0;
+	CauseHurtCamFunc = MemoryUtil::findSignature("55 41 57 41 56 41 54 56 57 53 48 81 EC C0 00 00 00 48 8D AC 24 ? ? ? ? 48 C7 45 ? ? ? ? ? 48 89 CE 0F B6 CA"); // hurt cam
+	MobEffectListPtr = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 15 ? ? ? ? 48 8B 0C CA 48 85 C9 74 ? 48 8B 11"); // effect tbl
 	CameraClipCheck = 0;
 	PacketSenderVTable = 0;
 	BlockSourceVTable = 0;
-	PlayerVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 07 66 0F EF C0 F3 0F 7F 87"); // 1.26.70.3 Player vtable
-	GameModeVTable = 0;
+	PlayerVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 07 66 0F EF C0 F3 0F 7F 87"); // Player vtable
+	GameModeVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 01 48 89 51 08 48 C7 41 ? ? ? ? ? C7 41 ? ? ? ? ?"); // GameMode vt
 	LevelVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 07 48 8D 05 ? ? ? ? 48 89 47 ? 48 8D 05 ? ? ? ? 48 89 BD");
-	ItemStackVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 07 48 8D 55 ? 48 89 F9");
-	ComplexInventoryTransactionVTable = 0;
+	ItemStackVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 05 ? ? ? ? 0F B6 05 ? ? ? ? FE C8"); // ItemStack vt
+	ComplexInventoryTransactionVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 01 48 83 C1 10 E8 ? ? ? ? 40 F6 C7 01 74 ? BA 68 00 00 00"); // CxInvTx vt
 	bgfx_d3d12_flip = MemoryUtil::findSignature("41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ? 48 83 B9 ? ? ? ? 00");
 #if defined(_DEBUG) || defined(LEXICAL_DEBUG)
 	auto printAddr = [](const char* name, uintptr_t addr) {

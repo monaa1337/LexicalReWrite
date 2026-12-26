@@ -7,5 +7,5 @@ class ScreenContext {
 public:
 	CLASS_MEMBER(mce::Camera*, camera, 0x18);
 	CLASS_MEMBER(ShaderColor*, currentShaderColor, 0x30);
-	CLASS_MEMBER(Tessellator*, tessellator, 0xC0);
+	CLASS_MEMBER(Tessellator*, tessellator, 0xB0);
 };

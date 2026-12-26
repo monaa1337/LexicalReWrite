@@ -10,10 +10,11 @@ ESP::ESP() : Module("ESP", "Highlights player/entity", Category::RENDER) {
 static bool safeReadEspAABB(Actor* actor, AABB& outAabb) {
 	if (!actor || reinterpret_cast<uintptr_t>(actor) < 0x10000)
 		return false;
+	AABBShapeComponent* shape = actor->getAABBShapeComponent();
+	if (!shape)
+		return false;
 	__try {
-		if (!actor->aabbShape)
-			return false;
-		outAabb = actor->aabbShape->aabb;
+		outAabb = shape->aabb;
 		return true;
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {

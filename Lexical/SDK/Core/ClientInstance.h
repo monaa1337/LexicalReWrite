@@ -135,40 +135,9 @@ public:
 
 	inline bool WorldToScreen(Vec3<float> pos, Vec2<float>& screen)
 	{
-		if (!getguiData()) {
-			return false;
-		}
-		Vec2<float> displaySize = getguiData()->windowSizeReal;
-
-		if (MCR::hasLiveMatrices) {
-			return MCR::worldToScreenReal(pos, screen, displaySize);
-		}
-
-		Vec3<float> origin{};
-		if (!tryReadOrigin(this, origin)) return false; // 1.26.70.3: safe lrp read
-		Vec2<float> fov = getFov();
-
-		pos.x -= origin.x;
-		pos.y -= origin.y;
-		pos.z -= origin.z;
-
-		auto badrefdef = getbadrefdef();
-		if (!badrefdef) return false;
-		std::shared_ptr<GLMatrix> refdef = std::shared_ptr<GLMatrix>(badrefdef->correct());
-
-		float x = refdef->transformx(pos);
-		float y = refdef->transformy(pos);
-		float z = refdef->transformz(pos);
-
-		if (z > 0) return false;
-
-		float mX = (float)displaySize.x / 2.0F;
-		float mY = (float)displaySize.y / 2.0F;
-
-		screen.x = mX + (mX * x / -z * fov.x);
-		screen.y = mY - (mY * y / -z * fov.y);
-
-		return true;
+		GuiData* gd = getguiData();
+		Vec2<float> displaySize = gd ? gd->windowSizeReal : Vec2<float>(0.f, 0.f);
+		return MCR::worldToScreenReal(pos, screen, displaySize);
 	}
 	Vec2<float> getFov() { // Check for fov in clientinstance
 		Vec2<float> fov;
@@ -178,8 +147,7 @@ public:
 	}
 
 	LevelRenderer* getLevelRenderer() {
-		// IDA: search for string "variable.player_x_rotation" -> xrefs first function -> find what function have 4 param and access with a3 -> what acces a3
-		return MemoryUtil::CallVFunc<204, LevelRenderer*>(this);
+		return *reinterpret_cast<LevelRenderer**>(reinterpret_cast<uintptr_t>(this) + 0x1F0);
 	}
 
 	void grabMouse() {
