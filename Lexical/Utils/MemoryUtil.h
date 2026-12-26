@@ -16,7 +16,7 @@ namespace MemoryUtil {
 	uintptr_t findSignature(std::string_view sig);
 	uintptr_t** getVtableFromSig(std::string_view sig);
 
-	template <unsigned int IIdx, typename TRet, typename... TArgs>
+	template <unsigned int IIdx, typename TRet, typename... TArgs>	
 	inline TRet CallVFunc(void* thisptr, TArgs... argList) {
 		using Fn = TRet(__thiscall*)(void*, decltype(argList)...);
 		return (*static_cast<Fn**>(thisptr))[IIdx](thisptr, argList...);

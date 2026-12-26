@@ -30,6 +30,7 @@ namespace D2D {
 	void fillRectangle(const Vec4<float>& rect, const UIColor& color);
 	void drawCircle(const Vec2<float>& centerPos, const UIColor& color, float radius, float width = 1.f);
 	void fillCircle(const Vec2<float>& centerPos, const UIColor& color, float radius);
+	void drawImage(const wchar_t* filePath, const Vec2<float>& pos, const Vec2<float>& size);
 	void addBlur(const Vec4<float>& rect, float strength, bool flush = true);
 
 	void lookAt(float viewMatrix[4][4], const Vec3<float>& eye, const Vec3<float>& center, const Vec3<float>& up);

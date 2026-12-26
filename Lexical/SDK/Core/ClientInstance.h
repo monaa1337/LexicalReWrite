@@ -111,16 +111,33 @@ public:
 		return (GLMatrix*)((uintptr_t)(this) + 0x330);
 	}
 
-	inline bool WorldToScreen(Vec3<float> pos, Vec2<float>& screen) //good for any version 
-	{ // pos = pos 2 w2s, screen = output screen coords
+	static bool tryReadOrigin(ClientInstance* ci, Vec3<float>& outOrigin) {
+		if (!ci)
+			return false;
+		__try {
+			LevelRenderer* lr = ci->getLevelRenderer();
+			if (!lr || reinterpret_cast<uintptr_t>(lr) < 0x10000)
+				return false;
+			LevelRendererPlayer* lrp = lr->levelRendererPlayer;
+			if (!lrp || reinterpret_cast<uintptr_t>(lrp) < 0x10000)
+				return false;
+			outOrigin = lrp->Origin;
+			return true;
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER) {
+			return false;
+		}
+	}
+
+	inline bool WorldToScreen(Vec3<float> pos, Vec2<float>& screen)
+	{
 		if (!getguiData()) {
 			return false;
 		}
 		Vec2<float> displaySize = getguiData()->windowSizeReal;
-		//LevelRenderer* lr = levelRenderer;
-		if (getLevelRenderer() == nullptr) return false;
 
-		Vec3<float> origin = getLevelRenderer()->levelRendererPlayer->Origin;
+		Vec3<float> origin{};
+		if (!tryReadOrigin(this, origin)) return false; // 1.26.70.3: safe lrp read
 		Vec2<float> fov = getFov();
 
 		pos.x -= origin.x;
@@ -128,6 +145,7 @@ public:
 		pos.z -= origin.z;
 
 		auto badrefdef = getbadrefdef();
+		if (!badrefdef) return false;
 		std::shared_ptr<GLMatrix> refdef = std::shared_ptr<GLMatrix>(badrefdef->correct());
 
 		float x = refdef->transformx(pos);

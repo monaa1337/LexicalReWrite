@@ -41,9 +41,22 @@ public:
 	std::unordered_map<mcUUID, PlayerListEntry>& getPlayerMap() {
 		return hat::member_at<std::unordered_map<mcUUID, PlayerListEntry>>(this, 0x1BC8);
 	}
+	static bool tryCallRuntimeActorList(Level* lvl, std::vector<Actor*>* outList) {
+		if (!lvl || !outList)
+			return false;
+		__try {
+			MemoryUtil::CallVFunc<0x145, decltype(outList)>(lvl, outList); // 1.26.70.3: 0x145
+			return true;
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER) {
+			outList->clear();
+			return false;
+		}
+	}
+
 	std::vector<Actor*> getRuntimeActorList() {
 		std::vector<Actor*> listOut;
-		MemoryUtil::CallVFunc<278, decltype(&listOut)>(this, &listOut);
+		tryCallRuntimeActorList(this, &listOut);
 		return listOut;
 	}
 
@@ -53,6 +66,6 @@ public:
 	}
 
 	HitResult* getHitResult() {
-		return MemoryUtil::CallVFunc<288, HitResult*>(this);
+		return MemoryUtil::CallVFunc<0x14F, HitResult*>(this); // 1.26.70.3: 0x14F
 	}
 };

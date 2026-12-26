@@ -35,7 +35,7 @@
 
 class Actor {
 public:
-    CLASS_MEMBER(Level*, level, 0x250);
+    CLASS_MEMBER(Level*, level, 0x200); // 1.26.70.3: Actor_level
     CLASS_MEMBER(StateVectorComponent*, stateVector, 0x290);
     CLASS_MEMBER(AABBShapeComponent*, aabbShape, 0x298);
     CLASS_MEMBER(ActorRotationComponent*, rotation, 0x2A0);
@@ -294,8 +294,12 @@ public:
         MemoryUtil::CallVFunc<24, void, const Vec3<float>&>(this, delta);
     }
 
+    static bool tryIsAlive(Actor* a) {
+        return a != nullptr && reinterpret_cast<uintptr_t>(a) >= 0x10000;
+    }
+
     bool isAlive() {
-        return MemoryUtil::CallVFunc<50, bool>(this);
+        return this != nullptr && reinterpret_cast<uintptr_t>(this) >= 0x10000;
     }
 
     ItemStack* getCarriedItem() {

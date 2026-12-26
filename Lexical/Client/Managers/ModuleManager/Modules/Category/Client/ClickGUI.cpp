@@ -2,6 +2,8 @@
 #include "../../../../../../Utils/TimerUtil.h"
 #include "../../../../../../Libs/json.hpp"
 #include "../../../ModuleManager.h"
+#include "../../../../HookManager/Hooks/Input/CursorHook.h"
+#include "../../../../HookManager/Hooks/Input/KeyMapHook.h"
 bool blueWINDOWH;
 ClickGUI::ClickGUI() : Module("ClickGUI", "Display all modules", Category::CLIENT, VK_INSERT) {
 	registerSetting(new SliderSetting<float>("Blur", "Background blur intensity", &blurStrength, 4.f, 0.f, 20.f));
@@ -33,9 +35,64 @@ ClickGUI::ClickWindow::ClickWindow(std::string windowName, Vec2<float> startPos,
 		});
 }
 
+static HWND getGameWindowHandle() {
+	HWND hwnd = FindWindowW(L"Bedrock", nullptr);
+	if (!hwnd)
+		hwnd = FindWindowW(nullptr, L"Minecraft");
+	return hwnd;
+}
+
+static WNDPROC oGameWndProc = nullptr;
+static HWND hookedGameHwnd = nullptr;
+
+static LRESULT CALLBACK clickGuiWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+	if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP || msg == WM_CHAR) {
+		ClickGUI* clickGuiMod = ModuleManager::getModule<ClickGUI>();
+		if (clickGuiMod != nullptr && clickGuiMod->isEnabled() && Game::getLocalPlayer() != nullptr) {
+			bool isDown = (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN);
+			int key = static_cast<int>(wParam);
+			if (msg == WM_CHAR)
+				return 0;
+			if (key == VK_ESCAPE) {
+				if (isDown)
+					clickGuiMod->setEnabled(false); // esc closes gui
+				return 0;
+			}
+			if (key == clickGuiMod->getKeybind()) {
+				if (isDown && ((lParam & (1 << 30)) == 0))
+					clickGuiMod->setEnabled(false); // insert toggles gui
+				return 0;
+			}
+			if (isDown)
+				clickGuiMod->onKeyUpdate(key, true);
+			return 0; // block game keys
+		}
+	}
+	return CallWindowProcW(oGameWndProc, hwnd, msg, wParam, lParam);
+}
+
+static void installClickGuiWndProc() {
+	HWND hwnd = getGameWindowHandle();
+	if (hwnd != nullptr && oGameWndProc == nullptr) {
+		hookedGameHwnd = hwnd;
+		oGameWndProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(clickGuiWndProc)));
+	}
+}
+
+static void removeClickGuiWndProc() {
+	if (hookedGameHwnd != nullptr && oGameWndProc != nullptr) {
+		SetWindowLongPtrW(hookedGameHwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(oGameWndProc));
+		oGameWndProc = nullptr;
+		hookedGameHwnd = nullptr;
+	}
+}
+
 void ClickGUI::onDisable() {
-	if (Game::clientInstance != nullptr)
+	removeClickGuiWndProc();
+	if (Game::getLocalPlayer() != nullptr && Game::clientInstance != nullptr) {
 		Game::clientInstance->grabMouse();
+		CursorLockHook::forceLock(); // guarantee relock
+	}
 
 	isLeftClickDown = false;
 	isRightClickDown = false;
@@ -51,8 +108,25 @@ void ClickGUI::onDisable() {
 }
 
 void ClickGUI::onEnable() {
+	if (Game::getLocalPlayer() == nullptr) {
+		setEnabled(false);
+		return;
+	}
+	static const int moveKeys[] = { 'W', 'A', 'S', 'D', VK_SPACE, VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_CONTROL, VK_LCONTROL, VK_RCONTROL };
+	for (int k : moveKeys) {
+		KeyMapHook::createKeyPress(static_cast<uint64_t>(k), false);
+		Game::setKeyState(static_cast<uint32_t>(k), false);
+	}
 	if (Game::clientInstance != nullptr)
 		Game::clientInstance->releasebMouse();
+	CursorLockHook::forceRelease(); // guarantee unlock
+	CursorShapeHook::forceArrow();
+	installClickGuiWndProc(); // block game keys
+
+	isLeftClickDown = false;
+	isRightClickDown = false;
+	isHoldingLeftClick = false;
+	isHoldingRightClick = false;
 	openAnim = 0.0f;
 }
 
@@ -62,7 +136,7 @@ bool ClickGUI::isVisible() {
 
 void ClickGUI::onKeyUpdate(int key, bool isDown) {
 	if (!isEnabled()) {
-		if (key == getKeybind() && isDown) {
+		if (key == getKeybind() && isDown && Game::getLocalPlayer() != nullptr) {
 			setEnabled(true);
 		}
 	}
@@ -159,14 +233,32 @@ void ClickGUI::Render() {
 	if (!initialized)
 		return;
 
-	if (Game::canUseMoveKeys())
-		Game::clientInstance->releasebMouse();
+	if (Game::getLocalPlayer() == nullptr) {
+		setEnabled(false);
+		return;
+	}
+
+	HWND hwnd = getGameWindowHandle();
+	if (hwnd != nullptr) {
+		POINT pt{};
+		if (GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) {
+			mousePos = Vec2<float>(static_cast<float>(pt.x), static_cast<float>(pt.y)); // sync OS cursor
+		}
+	}
 
 	static Vec2<float> oldMousePos = mousePos;
+	if (openAnim == 0.0f) {
+		oldMousePos = mousePos;
+	}
 	mouseDelta = mousePos.sub(oldMousePos);
 	oldMousePos = mousePos;
 
-	Vec2<float> screenSize = Game::clientInstance->guiData->windowSizeReal;	//D2D::getWindowSize();
+	Vec2<float> screenSize = D2D::getWindowSize();
+	if (Game::clientInstance != nullptr && Game::clientInstance->guiData != nullptr) {
+		Vec2<float> guiSize = Game::clientInstance->guiData->windowSizeReal;
+		if (guiSize.x > 0.f && guiSize.y > 0.f)
+			screenSize = guiSize;
+	}
 	float deltaTime = D2D::deltaTime;
 
 	float textSize = 1.f;
@@ -671,6 +763,8 @@ void ClickGUI::Render() {
 		D2D::drawText(textPos, descriptionText, UIColor(255, 255, 255), 0.8f);
 
 	}
+
+	D2D::drawImage(L"C:\\Users\\LENOVO\\Downloads\\img.icons8.png", mousePos, Vec2<float>(22.f, 22.f)); // custom png cursor
 
 	isLeftClickDown = false;
 	isRightClickDown = false;

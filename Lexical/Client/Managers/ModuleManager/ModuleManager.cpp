@@ -107,13 +107,21 @@ void ModuleManager::onClientTick() {
 	static bool lastClickGuiKeyDown = false;
 	static ClickGUI* clickGuiMod = getModule<ClickGUI>();
 	if (clickGuiMod != nullptr) {
-		int bind = clickGuiMod->getKeybind();
-		if (bind > 0 && bind < 256) {
-			bool down = (GetAsyncKeyState(bind) & 0x8000) != 0;
-			if (down && !lastClickGuiKeyDown) {
-				clickGuiMod->toggle();
+		if (Game::getLocalPlayer() == nullptr) {
+			if (clickGuiMod->isEnabled()) {
+				clickGuiMod->setEnabled(false);
 			}
-			lastClickGuiKeyDown = down;
+			lastClickGuiKeyDown = false;
+		}
+		else {
+			int bind = clickGuiMod->getKeybind();
+			if (bind > 0 && bind < 256) {
+				bool down = (GetAsyncKeyState(bind) & 0x8000) != 0;
+				if (down && !lastClickGuiKeyDown) {
+					clickGuiMod->toggle();
+				}
+				lastClickGuiKeyDown = down;
+			}
 		}
 	}
 

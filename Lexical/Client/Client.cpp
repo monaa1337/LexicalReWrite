@@ -10,27 +10,16 @@ void AddFont(const std::string& fontPath) {
 }
 
 void Client::DisplayClientMessage(const char* fmt, ...) {
-	if (Game::clientInstance == nullptr)
-		return;
-	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	if (localPlayer == nullptr)
-		return;
-
 	va_list arg;
 	va_start(arg, fmt);
 	char message[300];
 	vsprintf_s(message, 300, fmt, arg);
 	va_end(arg);
 
-	static std::string headerMessage;
-	if (headerMessage.empty()) {
-		char headerCStr[50];
-		sprintf_s(headerCStr, 50, "%s[%sLexical%s] %s", MCTF::GRAY, MCTF::DARK_GREEN, MCTF::GRAY, MCTF::WHITE);
-		headerMessage = std::string(headerCStr);
-	}
-
-	std::string messageStr = headerMessage + std::string(message);
-	localPlayer->displayClientMessage(messageStr);
+	NotificationManager::addNotification(std::string(message), 5.f); // safe output
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+	logF("[CHAT] %s", message);
+#endif
 }
 
 void Client::init() {

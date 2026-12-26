@@ -1,7 +1,7 @@
 #include "NameTags.h"
 
 float tagSize = 0.70f;
-UIColor friendColor = (0, 255, 255, 255);
+UIColor friendColor = UIColor(0, 255, 255, 255);
 NameTags::NameTags() : Module("NameTags", "Better nametags.", Category::RENDER) {
 	registerSetting(new SliderSetting<float>("Size", "NULL", &tagSize, 0.5f, 0.f, 1.f));
 	registerSetting(new SliderSetting<float>("Opacity", "NULL", &opacity, 1.f, 0.f, 1.f));
@@ -34,21 +34,63 @@ std::string sanitizex(const std::string& text) {
 	return out;
 }
 
+static bool safeReadActorData(Actor* actor, Vec3<float>& outEyePos, Vec3<float>& outPos, std::string*& outNamePtr) {
+	if (!actor || reinterpret_cast<uintptr_t>(actor) < 0x10000)
+		return false;
+	__try {
+		if (!actor->stateVector)
+			return false;
+		outPos = actor->stateVector->pos;
+		outEyePos = actor->getEyePos();
+		outNamePtr = actor->getNameTag();
+		return outNamePtr != nullptr;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+static bool safeWorldToScreen(ClientInstance* ci, const Vec3<float>& worldPos, Vec2<float>& screenPos) {
+	if (!ci)
+		return false;
+	__try {
+		return ci->WorldToScreen(worldPos, screenPos);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+static bool safeGetRuntimeActors(Level* lvl, std::vector<Actor*>& out) {
+	if (!lvl || reinterpret_cast<uintptr_t>(lvl) < 0x10000)
+		return false;
+	out = lvl->getRuntimeActorList();
+	return true;
+}
 
 void NameTags::onD2DRender() {
 	LocalPlayer* lp = Game::getLocalPlayer();
-	if (lp == nullptr) return;
-	for (Actor* actor : lp->getlevel()->getRuntimeActorList()) {
+	if (lp == nullptr || Game::clientInstance == nullptr) return;
+	Level* lvl = lp->getlevel();
+	if (lvl == nullptr) return;
+	Vec3<float> lpEyePos, lpPos;
+	std::string* lpName = nullptr;
+	if (!safeReadActorData(lp, lpEyePos, lpPos, lpName)) return;
+	std::vector<Actor*> actors;
+	if (!safeGetRuntimeActors(lvl, actors)) return;
+	for (Actor* actor : actors) {
+		if (actor == nullptr) continue;
 		if (TargetUtil::isTargetValid(actor) || (actor == lp && showSelf)) {
+			Vec3<float> eyePos, actorPos;
+			std::string* namePtr = nullptr;
+			if (!safeReadActorData(actor, eyePos, actorPos, namePtr)) continue;
 			Vec2<float> pos;
-			if (Game::clientInstance->WorldToScreen(actor->getEyePos().add2(0.f, 0.75f, 0.f), pos)) {
-				std::string name = *actor->getNameTag();
+			if (safeWorldToScreen(Game::clientInstance, eyePos.add2(0.f, 0.75f, 0.f), pos)) {
+				std::string name = *namePtr;
 
-				// Define o tamanho base a partir da configuração tagSize
 				float textSize = 1.f * tagSize;
 				if (dynamicSize) {
-					// Calcula a distância entre o localPlayer e o ator
-					float distance = lp->getPos().dist(actor->getPos());
+					float distance = lpPos.dist(actorPos);
 					float dynamicFactor;
 					if (distance <= 1.f) {
 						dynamicFactor = 3.f;
@@ -57,14 +99,13 @@ void NameTags::onD2DRender() {
 						dynamicFactor = 1.0f;
 					}
 					else {
-						// Linearmente interpolando de 5 (em 1 bloco) até 0.5 (em 100 blocos)
 						dynamicFactor = 3.f - ((distance - 1.f) * (2.0f / 3.f));
 					}
 					textSize = tagSize * dynamicFactor;
-
 				}
 
 				std::string sanitizedMessage = sanitizex(name);
+				if (sanitizedMessage.empty()) continue;
 				float textWidth = D2D::getTextWidth(sanitizedMessage, textSize);
 				float textHeight = D2D::getTextHeight(sanitizedMessage, textSize);
 				float textPadding = 1.f * textSize;
@@ -94,19 +135,26 @@ void NameTags::onD2DRender() {
 
 int waitForInit = 0;
 void NameTags::onMCRender(MinecraftUIRenderContext* renderCtx) {
-	if (Game::getLocalPlayer() == nullptr) return;
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (lp == nullptr || renderCtx == nullptr) return;
+	Level* lvl = lp->getlevel();
+	if (lvl == nullptr) return;
 	if (waitForInit >= 20) {
-		for (Actor* actor : Game::getLocalPlayer()->getlevel()->getRuntimeActorList()) {
-			if (TargetUtil::isTargetValid(actor) || (actor == Game::getLocalPlayer() && showSelf)) {
+		for (Actor* actor : lvl->getRuntimeActorList()) {
+			if (actor == nullptr) continue;
+			if (TargetUtil::isTargetValid(actor) || (actor == lp && showSelf)) {
 				Vec2<float> pos;
 				if (MCR::worldToScreen(actor->getEyePos().add2(0.f, 0.85f, 0.f), pos)) {
-					std::string name = *actor->getNameTag();
+					std::string* namePtr = actor->getNameTag();
+					if (namePtr == nullptr) continue;
+					std::string name = *namePtr;
 					float textSize = 1.f * tagSize;
 					float textWidth = MCR::getTextWidth(name, textSize);
 					float textHeight = MCR::getTextHeight(textSize);
 					float textPadding = 1.f * textSize;
 					Vec2<float> textPos = Vec2<float>(pos.x - textWidth / 2.f, pos.y - textHeight / 2.f);
-					Vec4<float> rectPos = Vec4<float>(textPos.x - textPadding * 2.f,
+					Vec4<float> rectPos = Vec4<float>(
+						textPos.x - textPadding * 2.f,
 						textPos.y - textPadding,
 						textPos.x + textWidth + textPadding * 2.f,
 						textPos.y + textHeight + textPadding);
@@ -114,42 +162,39 @@ void NameTags::onMCRender(MinecraftUIRenderContext* renderCtx) {
 						float scale = tagSize * 0.75f;
 						float spacing = scale + 15.f;
 						int x = 0;
-						int y = rectPos.y - 5.f;
-						if (actor->getOffhandSlot() != nullptr && actor->getOffhandSlot()->isValid()) x += scale * spacing;
+						int y = (int)(rectPos.y - 5.f);
+						ItemStack* offhand = actor->getOffhandSlot();
+						if (offhand != nullptr && offhand->isValid()) x += (int)(scale * spacing);
 						for (int i = 0; i < 4; i++) {
 							ItemStack* armor = actor->getArmor(i);
-							if (armor->isValid() && armor != nullptr) {
-								x += scale * spacing;
+							if (armor != nullptr && armor->isValid()) {
+								x += (int)(scale * spacing);
 							}
 						}
 						ItemStack* selected = actor->getCarriedItem();
-						if (selected->isValid() && selected != nullptr) x += scale * spacing;
-						float xReal = (rectPos.x + rectPos.z - x) / 2;
-						if (actor->getOffhandSlot()->isValid() && actor->getOffhandSlot() != nullptr) {
-							ItemStack* offhand = actor->getOffhandSlot();
-							MCR::drawItem(offhand, Vec2<float>(xReal, y), 1.f, scale);
-							//MCR::drawItemDurability(offhand, Vec2<float>(xReal, y), scale, 1.f, 2);
+						if (selected != nullptr && selected->isValid()) x += (int)(scale * spacing);
+						float xReal = (rectPos.x + rectPos.z - x) / 2.f;
+						if (offhand != nullptr && offhand->isValid()) {
+							MCR::drawItem(offhand, Vec2<float>(xReal, (float)y), 1.f, scale);
 							if (offhand->mCount > 1) {
-								MCR::drawText(Vec2<float>(xReal + 10.f, y + 1.5f), std::to_string((int)offhand->mCount), UIColor(1.f, 1.f, 1.f), scale);
+								MCR::drawText(Vec2<float>(xReal + 10.f, (float)y + 1.5f), std::to_string((int)offhand->mCount), UIColor(1.f, 1.f, 1.f), scale);
 							}
 							xReal += scale * spacing;
 						}
 						for (int i = 0; i < 4; i++) {
 							ItemStack* armor = actor->getArmor(i);
-							if (armor->isValid() && armor != nullptr) {
-								MCR::drawItem(armor, Vec2<float>(xReal, y), 1.f, scale);
-								//MCR::drawItemDurability(armor, Vec2<float>(xReal, y), scale, 1.f, 2);
+							if (armor != nullptr && armor->isValid()) {
+								MCR::drawItem(armor, Vec2<float>(xReal, (float)y), 1.f, scale);
 								if (armor->mCount > 1) {
-									MCR::drawText(Vec2<float>(xReal + 10.f, y + 1.5f), std::to_string((int)armor->mCount), UIColor(1.f, 1.f, 1.f), scale);
+									MCR::drawText(Vec2<float>(xReal + 10.f, (float)y + 1.5f), std::to_string((int)armor->mCount), UIColor(1.f, 1.f, 1.f), scale);
 								}
 								xReal += scale * spacing;
 							}
 						}
-						if (selected->isValid() && selected != nullptr) {
-							MCR::drawItem(selected, Vec2<float>(xReal, y), 1.f, scale);
-							//MCR::drawItemDurability(selected, Vec2<float>(xReal, y), scale, 1.f, 2);
+						if (selected != nullptr && selected->isValid()) {
+							MCR::drawItem(selected, Vec2<float>(xReal, (float)y), 1.f, scale);
 							if (selected->mCount > 1) {
-								MCR::drawText(Vec2<float>(xReal + 10.f, y + 1.5f), std::to_string((int)selected->mCount), UIColor(1.f, 1.f, 1.f), scale);
+								MCR::drawText(Vec2<float>(xReal + 10.f, (float)y + 1.5f), std::to_string((int)selected->mCount), UIColor(1.f, 1.f, 1.f), scale);
 							}
 						}
 					}

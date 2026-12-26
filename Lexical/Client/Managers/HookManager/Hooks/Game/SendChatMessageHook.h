@@ -5,17 +5,23 @@
 class SendChatMessageHook : public FuncHook {
 private:
 	using func_t = bool(__thiscall*)(__int64, const std::string&);
-	static inline func_t oFunc;
+	static inline func_t oFunc = nullptr;
 
 	static bool SendChatMessageCallback(__int64 _this, const std::string& message) {
-		if (message.size() > 0) {
+		if (!message.empty()) {
 			char firstChar = message[0];
 			if (firstChar == CommandManager::prefix) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+				logF("[CHAT] intercept cmd: %s", message.c_str());
+#endif
 				CommandManager::execute(message);
 				return false;
 			}
 		}
-		return oFunc(_this, message);
+		if (oFunc != nullptr) {
+			return oFunc(_this, message);
+		}
+		return false;
 	}
 public:
 	SendChatMessageHook() {

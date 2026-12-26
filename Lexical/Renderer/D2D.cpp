@@ -2,6 +2,8 @@
 #include <unordered_map>
 #include <vector>
 #include <winrt/base.h>
+#include <wincodec.h>
+#pragma comment(lib, "windowscodecs.lib")
 #include "../Client/Client.h"
 #include "../SDK/Game.h"
 #include "../Utils/TimerUtil.h"
@@ -21,6 +23,7 @@ static ID2D1Effect* blurEffect = nullptr;
 static std::unordered_map<float, winrt::com_ptr<IDWriteTextFormat>> textFormatCache;
 static std::unordered_map<uint64_t, winrt::com_ptr<IDWriteTextLayout>> textLayoutCache;
 static std::unordered_map<uint32_t, winrt::com_ptr<ID2D1SolidColorBrush>> colorBrushCache;
+static std::unordered_map<std::wstring, winrt::com_ptr<ID2D1Bitmap>> imageBitmapCache;
 
 //temporary cache
 static std::unordered_map<uint64_t, winrt::com_ptr<IDWriteTextLayout>> textLayoutTemporary;
@@ -466,6 +469,7 @@ void D2D::Clean() {
 	textFormatCache.clear();
 	textLayoutCache.clear();
 	colorBrushCache.clear();
+	imageBitmapCache.clear();
 
 	textLayoutTemporary.clear();
 
@@ -571,6 +575,49 @@ void D2D::fillCircle(const Vec2<float>& centerPos, const UIColor& color, float r
 	if (!colorBrush)
 		return;
 	d2dDeviceContext->FillEllipse(D2D1::Ellipse(D2D1::Point2F(centerPos.x, centerPos.y), radius, radius), colorBrush);
+}
+
+void D2D::drawImage(const wchar_t* filePath, const Vec2<float>& pos, const Vec2<float>& size) {
+	if (!d2dDeviceContext || !filePath)
+		return;
+
+	std::wstring key(filePath);
+	auto it = imageBitmapCache.find(key);
+	if (it == imageBitmapCache.end()) {
+		winrt::com_ptr<IWICImagingFactory> wicFactory;
+		HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(wicFactory.put()));
+		if (FAILED(hr) || !wicFactory)
+			return;
+
+		winrt::com_ptr<IWICBitmapDecoder> decoder;
+		hr = wicFactory->CreateDecoderFromFilename(filePath, nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, decoder.put());
+		if (FAILED(hr) || !decoder)
+			return;
+
+		winrt::com_ptr<IWICBitmapFrameDecode> frame;
+		hr = decoder->GetFrame(0, frame.put());
+		if (FAILED(hr) || !frame)
+			return;
+
+		winrt::com_ptr<IWICFormatConverter> converter;
+		hr = wicFactory->CreateFormatConverter(converter.put());
+		if (FAILED(hr) || !converter)
+			return;
+
+		hr = converter->Initialize(frame.get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeMedianCut);
+		if (FAILED(hr))
+			return;
+
+		winrt::com_ptr<ID2D1Bitmap> bmp;
+		hr = d2dDeviceContext->CreateBitmapFromWicBitmap(converter.get(), nullptr, bmp.put());
+		if (FAILED(hr) || !bmp)
+			return;
+
+		it = imageBitmapCache.emplace(std::move(key), std::move(bmp)).first;
+	}
+
+	D2D1_RECT_F destRect = D2D1::RectF(pos.x, pos.y, pos.x + size.x, pos.y + size.y);
+	d2dDeviceContext->DrawBitmap(it->second.get(), destRect);
 }
 
 void D2D::addBlur(const Vec4<float>& rect, float strength, bool flush) {

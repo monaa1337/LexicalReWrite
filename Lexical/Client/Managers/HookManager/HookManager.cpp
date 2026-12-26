@@ -4,6 +4,7 @@
 #include "Hooks/Game/SendChatMessageHook.h"
 #include "Hooks/Input/KeyMapHook.h"
 #include "Hooks/Input/KeyMouseHook.h"
+#include "Hooks/Input/CursorHook.h"
 #include "Hooks/Render/GetCameraComponentHook.h"
 #include "Hooks/Render/GetFovHook.h"
 #include "Hooks/Render/GetGammaHook.h"
@@ -37,6 +38,9 @@ void HookManager::init() {
 	RequestHook<KeyMapHook>(Addresses::KeyPressFunc);
 	RequestHook<KeyUpHook>(Addresses::KeyUpFunc);
 	RequestHook<KeyMouseHook>(Addresses::KeyMouseFunc);
+	RequestHook<CursorLockHook>(Addresses::AppPlatform_lockCursor);
+	RequestHook<CursorReleaseHook>(Addresses::AppPlatform_releaseCursor);
+	RequestHook<CursorShapeHook>(Addresses::AppPlatform_setCursorShape);
 	RequestHook<GetFovHook>(Addresses::LevelRendererPlayer_getFov);
 	RequestHook<GetGammaHook>(Addresses::Options_getGamma);
 	RequestHook<GetViewPerspectiveHook>(Addresses::Options_getViewPerspective);

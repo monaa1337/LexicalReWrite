@@ -53,6 +53,9 @@ namespace Addresses {
 	extern uintptr_t KeyPressFunc;
 	extern uintptr_t KeyUpFunc;
 	extern uintptr_t KeyMouseFunc;
+	extern uintptr_t AppPlatform_lockCursor;
+	extern uintptr_t AppPlatform_releaseCursor;
+	extern uintptr_t AppPlatform_setCursorShape;
 	extern uintptr_t ClientInstance_getRegion;
 	extern uintptr_t ClientInstance_getLocalPlayer;
 	extern uintptr_t Mob_setSprinting;
