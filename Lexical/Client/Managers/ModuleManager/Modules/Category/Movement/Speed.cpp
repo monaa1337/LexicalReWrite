@@ -6,7 +6,10 @@ Speed::Speed() : Module("Speed", "Increase Speed", Category::MOVEMENT) {
     registerSetting(new EnumSetting("Sprint", "Type of sprint", { "Always", "Smart" }, &sprintType, 0));
 }
 Vec2<float> getMotion(float speed) {
-    float playerYaw = Game::getLocalPlayer()->rotation->prevRot.y;
+    LocalPlayer* lp = Game::getLocalPlayer();
+    ActorRotationComponent* rot = lp ? lp->getActorRotationComponent() : nullptr;
+    if (!rot) return Vec2<float>(0.f, 0.f);
+    float playerYaw = rot->presentRot.y;
     bool w = Game::isKeyDown('W');
     bool a = Game::isKeyDown('A');
     bool s = Game::isKeyDown('S');
@@ -24,7 +27,7 @@ Vec2<float> getMotion(float speed) {
     else {
         if (!a && d) playerYaw += 180.0f;
     }
-    float calcYaw = playerYaw * 0.01745329251f; //0.01745329251f = PI / 180
+    float calcYaw = playerYaw * 0.01745329251f;
     return Vec2<float>(cos(calcYaw) * speed / 10.0f, sin(calcYaw) * speed / 10.0f);
 }
 bool isMoving(bool jumpCheck) {
@@ -35,24 +38,35 @@ bool isMoving(bool jumpCheck) {
 }
 
 void setSpeed(float speed) {
+    LocalPlayer* lp = Game::getLocalPlayer();
+    StateVectorComponent* sv = lp ? lp->getStateVectorComponent() : nullptr;
+    if (!sv) return;
     Vec2<float> motion = getMotion(speed);
     if (!isMoving(false)) {
         motion.x = 0.f;
         motion.y = 0.f;
     }
-    Game::getLocalPlayer()->stateVector->velocity.x = motion.x;
-    Game::getLocalPlayer()->stateVector->velocity.z = motion.y;
+    sv->velocity.x = motion.x;
+    sv->velocity.z = motion.y;
 }
 
+void Speed::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp) return;
+	onNormalTick(lp);
+}
 
 void Speed::onNormalTick(LocalPlayer* actor) {
+	if (!actor) return;
 	float realSpeed = speed * 10.f;
-	if (sprintType == 0) Game::getLocalPlayer()->setSprinting(true);
-	if (sprintType == 1 && Game::getLocalPlayer()->getItemUseDuration() <= 0) Game::getLocalPlayer()->setSprinting(true);
-	else if (sprintType == 1 && Game::getLocalPlayer()->getItemUseDuration() > 0) Game::getLocalPlayer()->setSprinting(false);
-	if (jump) {
-		if (isMoving && Game::canUseMoveKeys()) KeyMapHook::createKeyPress(VK_SPACE, true);
-		else if (!isMoving || !Game::canUseMoveKeys()) KeyMapHook::createKeyPress(VK_SPACE, false);
+	if (sprintType == 0) actor->setSprinting(true);
+	else if (sprintType == 1 && actor->getItemUseDuration() <= 0) actor->setSprinting(true);
+	else if (sprintType == 1 && actor->getItemUseDuration() > 0) actor->setSprinting(false);
+	if (jump && isMoving(false) && Game::canUseMoveKeys()) {
+		StateVectorComponent* sv = actor->getStateVectorComponent();
+		if (sv && fabsf(sv->velocity.y) < 0.05f) {
+			sv->velocity.y = 0.42f;
+		}
 	}
-	setSpeed(realSpeed); // bypasses soon
+	setSpeed(realSpeed);
 }

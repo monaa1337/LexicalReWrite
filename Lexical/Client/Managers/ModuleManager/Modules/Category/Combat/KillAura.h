@@ -27,6 +27,7 @@ public:
 	std::string getModeText() override;
 	void onDisable() override;
 	void onEnable() override;
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 	void onUpdateRotation(LocalPlayer* localPlayer) override;
 	void onSendPacket(Packet* packet) override;

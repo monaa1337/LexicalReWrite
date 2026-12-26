@@ -1,6 +1,7 @@
 #pragma once
 #include "../../Utils/MemoryUtil.h"
 #include "../../Utils/Maths.h"
+#include "../Offsets.hpp"
 #include <functional>
 
 class Actor;
@@ -11,11 +12,11 @@ class Block;
 
 class GameMode {
 public:
-	CLASS_MEMBER(Player*, player, 0x8);
-	CLASS_MEMBER(BlockPos, lastBreakPos, 0x10);
-	CLASS_MEMBER(int32_t, lastBreakFace, 0x1C);
-	CLASS_MEMBER(float, lastDestroyProgress, 0x20);
-	CLASS_MEMBER(float, destroyProgress, 0x24);
+	CLASS_MEMBER(Player*, player, Offsets::GameMode::player);
+	CLASS_MEMBER(BlockPos, lastBreakPos, Offsets::GameMode::lastBreakPos);
+	CLASS_MEMBER(int32_t, lastBreakFace, Offsets::GameMode::lastBreakFace);
+	CLASS_MEMBER(float, lastDestroyProgress, Offsets::GameMode::lastDestroyProgress);
+	CLASS_MEMBER(float, destroyProgress, Offsets::GameMode::destroyProgress);
 private:
     virtual void Destructor(); // 0 // GameMode Destructor
 public:

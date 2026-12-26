@@ -8,4 +8,5 @@ public:
 
 	void onDisable() override;
 	void onClientTick() override;
+	void onD2DRender() override;
 };

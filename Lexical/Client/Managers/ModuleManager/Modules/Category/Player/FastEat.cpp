@@ -1,15 +1,16 @@
 #include "FastEat.h"
-//
+
 FastEat::FastEat() : Module("FastEat", "Eat food faster.", Category::PLAYER) {
 	registerSetting(new SliderSetting<int>("Duration", "NULL", &duration, 32, 1, 32));
 }
 
 void FastEat::onDisable() {
-	if (Game::getLocalPlayer() == nullptr) return;
-	Container* inv = Game::getLocalPlayer()->getplayerInventory()->container;
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp || !lp->getplayerInventory() || !lp->getplayerInventory()->container) return;
+	Container* inv = lp->getplayerInventory()->container;
 	for (int i = 0; i < 36; i++) {
 		ItemStack* stack = inv->getItem(i);
-		if (stack->item) {
+		if (stack && stack->item) {
 			if (stack->item->isFood()) {
 				stack->item->setMaxUseDuration(32);
 			}
@@ -17,11 +18,18 @@ void FastEat::onDisable() {
 	}
 }
 
+void FastEat::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp) return;
+	onNormalTick(lp);
+}
+
 void FastEat::onNormalTick(LocalPlayer* actor) {
-	Container* inv = Game::getLocalPlayer()->getplayerInventory()->container;
+	if (!actor || !actor->getplayerInventory() || !actor->getplayerInventory()->container) return;
+	Container* inv = actor->getplayerInventory()->container;
 	for (int i = 0; i < 36; i++) {
 		ItemStack* stack = inv->getItem(i);
-		if (stack->item) {
+		if (stack && stack->item) {
 			if (stack->item->isFood()) {
 				stack->item->setMaxUseDuration(duration);
 			}

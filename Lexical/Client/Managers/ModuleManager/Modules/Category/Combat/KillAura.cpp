@@ -41,9 +41,11 @@ bool KillAura::sortByDist(Actor* a1, Actor* a2) {
 
 int KillAura::getBestWeaponSlot(Actor* target) {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	Container* inventory = localPlayer->playerInventory->container;
+	if (!localPlayer || !localPlayer->playerInventory || !Addresses::Actor_calculateAttackDamage)
+		return localPlayer && localPlayer->playerInventory ? localPlayer->playerInventory->selectedSlot : 0;
 	float bestDamage = 0.f;
 	int bestSlot = localPlayer->playerInventory->selectedSlot;
+	int origSlot = bestSlot;
 
 	for (int i = 0; i < 9; i++) {
 		localPlayer->playerInventory->selectedSlot = i;
@@ -53,30 +55,52 @@ int KillAura::getBestWeaponSlot(Actor* target) {
 			bestSlot = i;
 		}
 	}
-
+	localPlayer->playerInventory->selectedSlot = origSlot;
 	return bestSlot;
 }
 
 void KillAura::Attack(Actor* target) {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
+	if (!localPlayer || !localPlayer->gameMode || !target)
+		return;
 	if (rand() % 100 < hitChance) {
 		localPlayer->gameMode->attack(target);
 	}
 	localPlayer->swing();
 }
 
+void KillAura::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp)
+		return;
+	onNormalTick(lp);
+	onUpdateRotation(lp);
+}
+
 void KillAura::onNormalTick(LocalPlayer* localPlayer) {
+	if (!localPlayer || !localPlayer->level || !localPlayer->gameMode || !Game::clientInstance)
+		return;
 	Level* level = localPlayer->level;
 	BlockSource* region = Game::clientInstance->getRegion();
 	targetList.clear();
 
-	for (auto& entity : level->getRuntimeActorList()) {
-		if (TargetUtil::isTargetValid(entity, includeMobs)) {
-			float checkRange = (region->getSeenPercent(localPlayer->getEyePos(), entity->aabbShape->aabb) == 0.0f)
-				? wallRange : range;
-			if (WorldUtil::distanceToEntity(localPlayer->getPos(), entity) <= checkRange)
-				targetList.push_back(entity);
+	Vec3<float> lpPos = localPlayer->getPos();
+	Vec3<float> lpEye = localPlayer->getEyePos();
+	const auto& actors = level->getRuntimeActorListRef();
+	for (Actor* entity : actors) {
+		if (!entity || entity == localPlayer)
+			continue;
+		if (!TargetUtil::isTargetValid(entity, includeMobs, range))
+			continue;
+		float checkRange = range;
+		if (region && Addresses::BlockSource_getSeenPercent != 0) {
+			AABBShapeComponent* shape = entity->getAABBShapeComponent();
+			if (shape && region->getSeenPercent(lpEye, shape->aabb) == 0.0f) {
+				checkRange = wallRange;
+			}
 		}
+		if (WorldUtil::distanceToEntity(lpPos, entity) <= checkRange)
+			targetList.push_back(entity);
 	}
 
 	if (targetList.empty()) {
@@ -86,59 +110,54 @@ void KillAura::onNormalTick(LocalPlayer* localPlayer) {
 
 	std::sort(targetList.begin(), targetList.end(), KillAura::sortByDist);
 
-	int oldSlot = localPlayer->playerInventory->selectedSlot;
-	if (autoWeaponMode != 0)
+	int oldSlot = localPlayer->playerInventory ? localPlayer->playerInventory->selectedSlot : 0;
+	if (autoWeaponMode != 0 && localPlayer->playerInventory)
 		localPlayer->playerInventory->selectedSlot = getBestWeaponSlot(targetList[0]);
 
 	Vec3<float> aimPos = targetList[0]->getEyePos();
-	aimPos.y = targetList[0]->aabbShape->aabb.getCenter().y;
-	rotationAngle = localPlayer->getEyePos().CalcAngle(aimPos);
+	AABBShapeComponent* targetShape = targetList[0]->getAABBShapeComponent();
+	if (targetShape)
+		aimPos.y = targetShape->aabb.getCenter().y;
+	rotationAngle = lpEye.CalcAngle(aimPos);
 	shouldRot = true;
 
 	if (oTick >= interval) {
 		if (hitType == 1) {
-			for (auto& target : targetList)
+			for (Actor* target : targetList)
 				for (int i = 0; i < multiplier; ++i)
 					Attack(target);
-			if (HitResult* hitResult = Game::getLocalPlayer()->level->getHitResult()) {
-				hitResult->type = HitResultType::ENTITY;
-				hitResult->rayDirection = targetList[0]->getPos();
-				hitResult->endPos = targetList[0]->getPos();
-			}
 		}
 		else {
 			for (int i = 0; i < multiplier; ++i)
 				Attack(targetList[0]);
-			if (HitResult* hitResult = Game::getLocalPlayer()->level->getHitResult()) {
-				hitResult->type = HitResultType::ENTITY;
-				hitResult->rayDirection = targetList[0]->getPos();
-				hitResult->endPos = targetList[0]->getPos();
-			}
 		}
 		oTick = 0;
 	}
 	else {
 		oTick++;
 	}
-	if (autoWeaponMode == 2)
+	if (autoWeaponMode == 2 && localPlayer->playerInventory)
 		localPlayer->playerInventory->selectedSlot = oldSlot;
 }
 
 void KillAura::onUpdateRotation(LocalPlayer* localPlayer) {
-	if (!shouldRot || rotMode == 0) return;
-	ActorRotationComponent* rotation = localPlayer->rotation;
+	if (!shouldRot || rotMode == 0 || !localPlayer || targetList.empty()) return;
+	ActorRotationComponent* rotation = localPlayer->getActorRotationComponent();
+	if (!rotation) return;
 	MobBodyRotationComponent* bodyRot = localPlayer->getMobBodyRotationComponent();
 	ActorHeadRotationComponent* headRot = localPlayer->getActorHeadRotationComponent();
 	if (rotMode == 3) {
 		Vec3<float> aimPos = targetList[0]->getEyePos();
-		aimPos.y = targetList[0]->aabbShape->aabb.getCenter().y;
+		AABBShapeComponent* targetShape = targetList[0]->getAABBShapeComponent();
+		if (targetShape)
+			aimPos.y = targetShape->aabb.getCenter().y;
 		rotationAngle = localPlayer->getEyePos().CalcAngle(aimPos);
 	}
 	if (rotMode == 2 || rotMode == 3) {
 		rotation->presentRot.y = rotationAngle.y;
 		rotation->presentRot.x = rotationAngle.x;
-		bodyRot->bodyYaw = rotationAngle.y;
-		headRot->headYaw = rotationAngle.y;
+		if (bodyRot) bodyRot->bodyYaw = rotationAngle.y;
+		if (headRot) headRot->headYaw = rotationAngle.y;
 	}
 }
 

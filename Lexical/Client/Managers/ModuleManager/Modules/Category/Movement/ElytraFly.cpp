@@ -7,7 +7,10 @@ ElytraFly::ElytraFly() : Module("ElytraFly", "Extend reach.", Category::MOVEMENT
     registerSetting(new SliderSetting<float>("Y-Axis", "NULL", &Speedy, 25.f, 0.f, 50.f));
 }
 Vec2<float> getKotion(float speed) {
-    float playerYaw = Game::getLocalPlayer()->rotation->prevRot.y;
+    LocalPlayer* lp = Game::getLocalPlayer();
+    ActorRotationComponent* rot = lp ? lp->getActorRotationComponent() : nullptr;
+    if (!rot) return Vec2<float>(0.f, 0.f);
+    float playerYaw = rot->presentRot.y;
     bool w = Game::isKeyDown('W');
     bool a = Game::isKeyDown('A');
     bool s = Game::isKeyDown('S');
@@ -25,7 +28,7 @@ Vec2<float> getKotion(float speed) {
     else {
         if (!a && d) playerYaw += 180.0f;
     }
-    float calcYaw = playerYaw * 0.01745329251f; //0.01745329251f = PI / 180
+    float calcYaw = playerYaw * 0.01745329251f;
     return Vec2<float>(cos(calcYaw) * speed / 10.0f, sin(calcYaw) * speed / 10.0f);
 }
 bool isZoving(bool jumpCheck) {
@@ -36,23 +39,34 @@ bool isZoving(bool jumpCheck) {
 }
 
 void setpseeed(float speed) {
+    LocalPlayer* lp = Game::getLocalPlayer();
+    StateVectorComponent* sv = lp ? lp->getStateVectorComponent() : nullptr;
+    if (!sv) return;
     Vec2<float> motion = getKotion(speed);
     if (!isZoving(false)) {
         motion.x = 0.f;
         motion.y = 0.f;
     }
-    Game::getLocalPlayer()->stateVector->velocity.x = motion.x;
-    Game::getLocalPlayer()->stateVector->velocity.z = motion.y;
+    sv->velocity.x = motion.x;
+    sv->velocity.z = motion.y;
+}
+
+void ElytraFly::onClientTick() {
+    LocalPlayer* lp = Game::getLocalPlayer();
+    if (!lp) return;
+    onNormalTick(lp);
 }
 
 void ElytraFly::onNormalTick(LocalPlayer* localPlayer) {
-    float flySpeed = Speed;
-    bool hasElytraInSlot = localPlayer->getArmor(1)->item && localPlayer->getArmor(1)->item->texture_name == "elytra";  // Elytra check
-    bool isRightSize = localPlayer->aabbShape->aabb.size.y <= 0.6f;
-    if (isRightSize && hasElytraInSlot) {
-        setpseeed(flySpeed);
-        if (Game::isKeyDown(upKey)) localPlayer->stateVector->velocity.y = Speedy / 10.0f;
-        else if (Game::isKeyDown(downKey)) localPlayer->stateVector->velocity.y = -Speedy / 10.0f;
-        else localPlayer->stateVector->velocity.y = 0.05f; // counteract glide
+    if (!localPlayer) return;
+    StateVectorComponent* sv = localPlayer->getStateVectorComponent();
+    AABBShapeComponent* shape = localPlayer->getAABBShapeComponent();
+    if (!sv || !shape) return;
+    bool isRightSize = shape->height <= 0.65f;
+    if (isRightSize) {
+        setpseeed(Speed);
+        if (Game::isKeyDown(upKey)) sv->velocity.y = Speedy / 10.0f;
+        else if (Game::isKeyDown(downKey)) sv->velocity.y = -Speedy / 10.0f;
+        else sv->velocity.y = 0.05f;
     }
 }

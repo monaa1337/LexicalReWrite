@@ -33,11 +33,12 @@
 #include "EntityID.h"
 #include "EntityContext.h"
 #include "EnttLookup.h"
+#include "../Signatures.hpp"
 
 class Actor {
 public:
-    CLASS_MEMBER(Level*, level, 0x200);
-    CLASS_MEMBER(StateVectorComponent*, stateVector, 0x248);
+    CLASS_MEMBER(Level*, level, Offsets::Actor::level);
+    CLASS_MEMBER(StateVectorComponent*, stateVector, Offsets::Actor::stateVector);
     CLASS_MEMBER(AABBShapeComponent*, aabbShape, 0x298);
     CLASS_MEMBER(ActorRotationComponent*, rotation, 0x2A0);
     CLASS_MEMBER(bool, isDestroying, 0x19F0);
@@ -78,23 +79,20 @@ public:
 
 
     ActorEquipmentComponent* getActorEquipmentComponent() {
+        ActorEquipmentComponent* comp = EnttLookup::tryGet<ActorEquipmentComponent>(this, EnttLookup::HASH_ACTOR_EQUIPMENT);
+        if (comp)
+            return comp;
         using func_t = ActorEquipmentComponent*(__cdecl*)(__int64, __int64);
         func_t Func = (func_t)(Addresses::try_getActorEquipmentComponent);
         if (!Func)
             return nullptr;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
+        __int64 a1 = *(__int64*)((__int64)this + Offsets::Actor::registry);
+        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + Offsets::Actor::entityId));
         return Func(a1, a2);
     }
 
     ActorHeadRotationComponent* getActorHeadRotationComponent() {
-        using func_t = ActorHeadRotationComponent * (__cdecl*)(__int64, __int64);
-        func_t Func = (func_t)(Addresses::try_getActorHeadRotationComponent);
-        if (!Func)
-            return nullptr;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
-        return Func(a1, a2);
+        return EnttLookup::tryGet<ActorHeadRotationComponent>(this, EnttLookup::HASH_ACTOR_HEAD_ROTATION);
     }
 
     ActorTypeComponent* getActorTypeComponent() {
@@ -105,33 +103,21 @@ public:
         func_t Func = (func_t)(Addresses::try_getActorTypeComponent);
         if (!Func)
             return nullptr;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
+        __int64 a1 = *(__int64*)((__int64)this + Offsets::Actor::registry);
+        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + Offsets::Actor::entityId));
         return Func(a1, a2);
     }
 
     DimensionTypeComponent* getDimensionTypeComponent() {
-        using func_t = DimensionTypeComponent*(__cdecl*)(__int64, __int64);
-        func_t Func = (func_t)(Addresses::try_getDimensionTypeComponent);
-        if (!Func)
-            return nullptr;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
-        return Func(a1, a2);
+        return EnttLookup::tryGet<DimensionTypeComponent>(this, EnttLookup::HASH_DIMENSION_TYPE);
     }
 
     MobBodyRotationComponent* getMobBodyRotationComponent() {
-        using func_t = MobBodyRotationComponent*(__cdecl*)(__int64, __int64);
-        func_t Func = (func_t)(Addresses::try_getMobBodyRotationComponent);
-        if (!Func)
-            return nullptr;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
-        return Func(a1, a2);
+        return EnttLookup::tryGet<MobBodyRotationComponent>(this, EnttLookup::HASH_MOB_BODY_ROTATION);
     }
 
     MoveInputComponent* getMoveInputHandler() {
-        return getComponent<MoveInputComponent>();
+        return EnttLookup::tryGet<MoveInputComponent>(this, EnttLookup::HASH_MOVE_INPUT);
     }
 
     RenderPositionComponent* getRenderPositionComponent() {
@@ -142,8 +128,8 @@ public:
         func_t Func = (func_t)(Addresses::try_getRenderPositionComponent);
         if (!Func)
             return nullptr;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
+        __int64 a1 = *(__int64*)((__int64)this + Offsets::Actor::registry);
+        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + Offsets::Actor::entityId));
         return Func(a1, a2);
     }
 
@@ -160,17 +146,11 @@ public:
     }
 
     RuntimeIDComponent* getRuntimeIDComponent() {
-        using func_t = RuntimeIDComponent*(__cdecl*)(__int64, __int64);
-        func_t Func = (func_t)(Addresses::try_getRuntimeIDComponent);
-        if (!Func)
-            return nullptr;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
-        return Func(a1, a2);
+        return EnttLookup::tryGet<RuntimeIDComponent>(this, EnttLookup::HASH_RUNTIME_ID);
     }
 
     void setInvisible(bool invisible) {
-        uintptr_t SetInvisableFunc = MemoryUtil::findSignature("48 89 74 24 ? 57 48 83 EC 50 48 8B 01 0F B6 F2 48 8B F9 48 8B 80 ? ? ? ? FF 15 ? ? ? ? 40 3A C6");
+        uintptr_t SetInvisableFunc = Signatures::scanPattern(Signatures::Patterns::Actor_setInvisible, Signatures::ResolveMode::Direct);
         if (!SetInvisableFunc)
             return;
         auto setInvis = reinterpret_cast<void(__thiscall*)(Actor*, bool)>(SetInvisableFunc);
@@ -282,11 +262,7 @@ public:
     }
 
     bool hasHorizontalCollision() {
-        using func_t = bool(__thiscall*)(__int64, __int64);
-        static func_t Func = (func_t)Addresses::ActorCollision_hasHorizontalCollision;
-        __int64 a1 = *(__int64*)((__int64)this + 0x10);
-        __int64 a2 = (__int64)&(*(__int64*)((__int64)this + 0x18));
-        return Func(a1, a2);
+        return EnttLookup::hasFlag(this, EnttLookup::HASH_HORIZONTAL_COLLISION);
     }
     AttributesComponent* getAttributesComponent() {
         return getComponent<AttributesComponent>();
@@ -367,8 +343,7 @@ public:
     }
     EntityContext* getEntityContext()
     {
-        uintptr_t address = reinterpret_cast<uintptr_t>(this);
-        return reinterpret_cast<EntityContext*>((uintptr_t)this + 0x8); // 1.21.2
+        return reinterpret_cast<EntityContext*>((uintptr_t)this + Offsets::Actor::entityContext);
     }
 public:
     virtual bool getStatusFlag(ActorFlags flag);

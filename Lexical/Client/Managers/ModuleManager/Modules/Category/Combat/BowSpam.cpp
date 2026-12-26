@@ -4,7 +4,16 @@ BowSpam::BowSpam() : Module("BowSpam", "Spam arrows quickly", Category::COMBAT) 
 	registerSetting(new SliderSetting<int>("Delay", "NULL", &delay, 5, 3, 32));
 }
 
+void BowSpam::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp)
+		return;
+	onNormalTick(lp);
+}
+
 void BowSpam::onNormalTick(LocalPlayer* localPlayer) {
+	if (!localPlayer || !localPlayer->gameMode)
+		return;
 	if (!Game::canUseMoveKeys())
 		return;
 
@@ -13,7 +22,7 @@ void BowSpam::onNormalTick(LocalPlayer* localPlayer) {
 
 	static int Odelay = 0;
 	ItemStack* carriedItem = localPlayer->getCarriedItem();
-	if (carriedItem->isValid() && carriedItem->item.get()->itemId == 306) {
+	if (carriedItem && carriedItem->isValid() && carriedItem->item.get() && carriedItem->item.get()->itemId == 306) {
 		if (localPlayer->getItemUseDuration() == 0) {
 			localPlayer->gameMode->baseUseItem(carriedItem);
 			Odelay = 0;

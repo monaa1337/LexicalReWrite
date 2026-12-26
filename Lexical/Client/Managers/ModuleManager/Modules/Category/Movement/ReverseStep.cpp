@@ -3,8 +3,17 @@
 ReverseStep::ReverseStep() : Module("ReverseStep", "Step but reverse", Category::MOVEMENT) {
 }
 
+void ReverseStep::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp) return;
+	onNormalTick(lp);
+}
+
 void ReverseStep::onNormalTick(LocalPlayer* actor) {
-	Vec3<float> actorPos = actor->getPos(); actorPos.y -= 1.f;
-	if (Game::getClientInstance()->getRegion()->getBlock(actorPos.toInt())->blockLegacy->blockId != 0) return;
-	if (actor->hasComponent<OnGroundFlagComponent>() && !Game::isKeyDown(VK_SPACE)) actor->stateVector->velocity.y = -1;
+	if (!actor || !Game::canUseMoveKeys()) return;
+	StateVectorComponent* sv = actor->getStateVectorComponent();
+	if (!sv) return;
+	if (!Game::isKeyDown(VK_SPACE) && sv->velocity.y <= 0.f && sv->velocity.y > -0.5f) {
+		sv->velocity.y = -0.5f;
+	}
 }

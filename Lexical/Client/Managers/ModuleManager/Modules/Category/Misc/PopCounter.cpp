@@ -7,45 +7,49 @@ PopCounter::PopCounter() : Module("PopCounter", "Counter Pop", Category::MISC) {
 static std::vector<Actor*> playerlist;
 
 
+void PopCounter::onClientTick() {
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp) return;
+	onNormalTick(lp);
+}
+
 void PopCounter::onNormalTick(LocalPlayer* actor) {
 	playerlist.clear();
 	LocalPlayer* player = Game::getLocalPlayer();
-	PlayerInventory* plrInv = player->getplayerInventory();
-	Container* inv = plrInv->container;
-	GameMode* gm = Game::getLocalPlayer()->getgameMode();
-	BlockSource* region = Game::getClientInstance()->getRegion();
+	if (!player) return;
 	Level* level = player->getlevel();
 	if (!level) return;
-	if (player == nullptr)
-		return;
-	for (Actor* actor : level->getRuntimeActorList()) {
-		if (TargetUtil::isTargetValid(actor, false)) {
-			float dist = actor->getPos().dist(player->getPos());
-			if (dist < 50) playerlist.push_back(actor);
+	Vec3<float> lpPos = player->getPos();
+	const auto& actors = level->getRuntimeActorListRef();
+	for (Actor* target : actors) {
+		if (!target || target == player) continue;
+		if (TargetUtil::isTargetValid(target, false, 50.f)) {
+			float dist = target->getPos().dist(lpPos);
+			if (dist < 50.f) playerlist.push_back(target);
 		}
 	}
 	if (!playerlist.empty()) {
 		if (popcounts > 37) {
 			popcounts = 0;
 		}
-		if (!playerlist[0]->getOffhandSlot()->item) {
+		ItemStack* offhand = playerlist[0]->getOffhandSlot();
+		if (!offhand) return;
+		if (!offhand->item) {
 			if (!totem) {
 				ItemStack* stack = playerlist[0]->getArmor(1);
-				if (stack->item) {
+				std::string* namePtr = playerlist[0]->getNameTag();
+				if (stack && stack->item && namePtr) {
 					popcounts += 1;
 					Game::DisplayClientMessage("[%sLexical%s] %s%s%s popped %s%i%s totems!",
-						MCTF::GRAY, MCTF::DARK_GREEN,
-						MCTF::RED, playerlist[0]->getNameTag()->c_str(), MCTF::GRAY,
-						MCTF::WHITE, MCTF::DARK_GREEN, popcounts, MCTF::WHITE);
-					std::string messagebox = playerlist[0]->getNameTag()->c_str() + std::to_string(popcounts) + " totems!";
+						MCTF::GRAY, MCTF::RESET,
+						MCTF::RED, namePtr->c_str(), MCTF::GRAY,
+						MCTF::DARK_GREEN, popcounts, MCTF::RESET);
 					totem = true;
 				}
 			}
 		}
 		else {
 			totem = false;
-		};
-
+		}
 	}
-
 }

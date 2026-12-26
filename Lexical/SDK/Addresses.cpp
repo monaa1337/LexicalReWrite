@@ -1,5 +1,5 @@
 #include "Addresses.h"
-#include "../Utils/MemoryUtil.h"
+#include "Signatures.hpp"
 
 uintptr_t Addresses::ClientInstance_update = 0;
 uintptr_t Addresses::ClientInstanceScreenModel_sendChatMessage = 0;
@@ -75,154 +75,72 @@ uintptr_t Addresses::ComplexInventoryTransactionVTable = 0;
 uintptr_t Addresses::bgfx_d3d12_flip = 0;
 
 void Addresses::init() {
-	ClientInstance_update = MemoryUtil::findSignature("55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC 08 05 00 00 48 8D AC 24 ? ? ? ? 0F 29 B5 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 45 89 C6 89 D3"); // ci upd
-	ClientInstanceScreenModel_sendChatMessage = MemoryUtil::getFuncFromCall(MemoryUtil::findSignature("E8 ? ? ? ? 3C ? 75 ? 48 8B 8E ? ? ? ? 48 C7 45 ? ? ? ? ? 48 8B 01 48 8B 40 ? 48 8D 55 ? FF 15 ? ? ? ? 90 48 8B 4D"));
-	Options_getGamma = MemoryUtil::findSignature("48 83 EC 38 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 01 48 8B 40 08 48 8D 54 24 ? 41 B8 32 00 00 00");
-	Options_getViewPerspective = MemoryUtil::findSignature("48 83 EC 38 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 01 48 8B 40 08 48 8D 54 24 ? 41 B8 03 00 00 00");
-	ScreenView_setUpAndRender = MemoryUtil::getFuncFromCall(MemoryUtil::findSignature("E8 ? ? ? ? 90 48 8B 4B ? 48 85 C9 74 ? 48 8B 01 48 8B 40 ? 48 89 FA FF 15 ? ? ? ? 90 48 8D 4D"));
-	BaseActorRenderContext_Constructor = MemoryUtil::findSignature("55 41 57 41 56 56 57 53 48 83 EC ? 48 8D 6C 24 ? 48 C7 45 ? ? ? ? ? 4C 89 C6 48 89 D7 49 89 CF");
-	ItemInHandRenderer_render = MemoryUtil::findSignature("55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 44 0F 29 A5 ? ? ? ? 44 0F 29 9D ? ? ? ? 44 0F 29 95 ? ? ? ? 44 0F 29 8D ? ? ? ? 44 0F 29 85 ? ? ? ? 0F 29 BD ? ? ? ? 0F 29 B5 ? ? ? ? 48 C7 85 ? ? ? ? FE FF FF FF 44 88 8D");
-	ItemInHandRenderer_renderOffhandItem = 0;
-	ItemRenderer_renderGuiItemNew = MemoryUtil::getFuncFromCall(MemoryUtil::findSignature("E8 ? ? ? ? 90 48 8D 55 ? 4C 8D 85 ? ? ? ? 48 89 F1 E8 ? ? ? ? 90 80 BF"));
-	Tessellator_begin = MemoryUtil::findSignature("56 57 55 53 48 83 EC ? 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 80 B9 ? ? ? ? ? 0F 85 ? ? ? ? 48 89 CE 80 B9");
-	Tessellator_vertex = MemoryUtil::findSignature("41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ? 44 0F 29 4C 24 ? 44 0F 29 44 24 ? 0F 29 7C 24 ? 0F 29 74 24 ? 8B 81");
-	Tessellator_color = MemoryUtil::findSignature("80 B9 ? ? ? ? ? 0F 85 ? ? ? ? F3 0F 10 05 ? ? ? ? F3 0F 59 C8"); // tess color
-	MobEquipmentPacket_MobEquipmentPacket = MemoryUtil::findSignature("55 41 56 56 57 53 48 81 EC 90 00 00 00 48 8D AC 24 ? ? ? ? 48 C7 45 ? ? ? ? ? 44 89 CF"); // pkt builder
-	MeshHelpers_renderMeshImmediately = MemoryUtil::findSignature("55 41 57 41 56 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 80 BA ? ? ? ? ? 0F 85 ? ? ? ? 4C 89 CF");
-	LevelRenderer_renderLevel = MemoryUtil::getFuncFromCall(MemoryUtil::findSignature("E8 ? ? ? ? 31 FF 48 8B 86 ? ? ? ? 48 85 C0 75"));
-	LevelRendererPlayer_getFov = MemoryUtil::findSignature("56 57 53 48 83 EC ? 44 0F 29 44 24 50 0F 29 7C 24 40 0F 29 74 24 30 44 89 C3 0F 28 F1");
-	LevelRendererPlayer_renderHitSelect = 0;
-	try_getActorEquipmentComponent = 0;
-	try_getActorHeadRotationComponent = 0;
-	try_getActorTypeComponent = 0;
-	try_getDimensionTypeComponent = 0;
-	try_getMobBodyRotationComponent = 0;
-	try_getMoveInputComponent = 0;
-	try_getRenderPositionComponent = 0;
-	try_getRuntimeIDComponent = 0;
-	Actor_calculateAttackDamage = 0;
-	Actor_getNameTag = MemoryUtil::findSignature("56 48 83 EC ? 48 8B 81 ? ? ? ? 48 85 C0 74 ? 8B 50 ? 48 8B 08 29 CA 81 E2 ? ? ? ? 48 8D 05");
-	Actor_getEffect = MemoryUtil::findSignature("48 83 EC 28 8B 42 ? 48 8B 51"); // get effect
-	Actor_hasEffect = 0;
-	Actor_setPos = MemoryUtil::findSignature("56 57 48 83 EC 28 48 89 D6 48 89 CF 66 0F 6E 02"); // 1 Actor _setPos
-	ActorCollision_hasHorizontalCollision = 0;
-	ActorCollision_setOnGround = 0;
-	GameMode_baseUseItem = 0;
-	GameMode_getDestroyRate = 0;
-	BlockSource_getSeenPercent = 0;
-	MobEffectInstance_getDisplayName = 0;
-	InventoryAction_Constructor = 0;
-	InventoryTransaction_addAction = MemoryUtil::findSignature("55 41 57 41 56 41 54 56 57 53 48 81 EC 60 02 00 00 48 8D AC 24 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 48 89 D7 48 89 CE 8B 02"); // tx addAction
-	InventoryTransactionManager_addAction = 0;
-	ItemStackBase_CopyConstructor = MemoryUtil::findSignature("55 56 57 48 81 EC 80 00 00 00 48 8D AC 24 ? ? ? ? 48 C7 45 ? ? ? ? ? 48 89 D6 48 8D 05 ? ? ? ? 48 89 01"); // copy ctor
-	ItemStack_EMPTY_ITEM = (uintptr_t)MemoryUtil::getVtableFromSig("48 89 05 ? ? ? ? 0F B6 05 ? ? ? ? FE C8 3C FD 77 ? 48 8D 0D ? ? ? ?"); // empty item
-	ItemStackBase_isBlock = 0;
-	ItemStack_getDestroySpeed = 0;
-	Item_getDamageValue = MemoryUtil::findSignature("56 57 48 83 EC ? 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 41 ? 48 85 C0 74 ? 48 83 38"); // ItemStackBase::getDamageValue
-	NetworkItemStackDescriptor_Constructor = MemoryUtil::findSignature("55 56 57 53 48 83 EC 68 48 8D 6C 24 ? 48 C7 45 ? ? ? ? ? 48 89 D6 48 89 CB 0F B6 7A"); // NISD ctor
-	MinecraftPackets_createPacket = MemoryUtil::findSignature("56 48 83 EC ? 48 89 CE 81 FA");
-	InventoryTransactionPacket_Constructor = MemoryUtil::findSignature("55 56 57 53 48 81 EC B8 01 00 00 48 8D AC 24 ? ? ? ? 0F 29 B5 ? ? ? ? 48 C7 85 ? ? ? ? ? ? ? ? 48 89 CE"); // ITP ctor
-	KeyPressFunc = MemoryUtil::findSignature("55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 48 C7 45 30 FE FF FF FF 41 89 D4");
-	KeyUpFunc = MemoryUtil::findSignature("55 41 57 41 56 41 55 41 54 56 57 53 48 83 EC ? 48 8D 6C 24 70 48 C7 45 00 FE FF FF FF 41 89 D7");
-	KeyMouseFunc = MemoryUtil::findSignature("41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ? 44 89 CF 44 89 C3 89 D5 48 89 CE 44 8B B4 24");
-	AppPlatform_lockCursor = MemoryUtil::findSignature("56 57 53 48 83 EC ? 48 89 CE 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 58 80 B9 ? ? ? ? 00");
-	AppPlatform_releaseCursor = MemoryUtil::findSignature("56 57 48 83 EC ? 48 89 CE B9 ? ? ? ? FF 15");
-	AppPlatform_setCursorShape = MemoryUtil::findSignature("56 48 83 EC ? 89 D0 48 89 CE BA 00 7F 00 00");
-	ClientInstance_getRegion = MemoryUtil::findSignature("56 57 48 83 EC ? 48 8D 91");
-	ClientInstance_getLocalPlayer = MemoryUtil::findSignature("48 83 EC ? 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 40 48 8D 91");
-	Mob_setSprinting = MemoryUtil::findSignature("56 53 48 83 EC ? 48 8B 81 ? ? ? ? 48 85 C0 0F 84");
-	Mob_getItemUseDuration = MemoryUtil::findSignature("48 8B 51 10 8B 49 18 8B 42 50 4C 8B 42 48 44 29 C0 C1 E8 03 FF C8 25 EF 0A B9 05");
-	Player_displayClientMessage = MemoryUtil::findSignature("55 56 57 53 48 83 EC ? 48 8D 6C 24 40 48 C7 45 00 FE FF FF FF 4C 89 CE 4C 89 C7 48 89 D3 48 8B 89");
-	Level_getHitResult = MemoryUtil::findSignature("48 8B 81 ? ? ? ? C3 CC CC CC CC CC CC CC CC 55 56 57 53 48 83 EC ? 48 8D 6C 24 30 48 C7 45 00 FE FF FF FF 48 89 CE");
-	Level_getLiquidHitResult = MemoryUtil::findSignature("B8 88 00 00 00 48 03 81 ? ? ? ? C3");
-	GetCameraComponent = 0;
-	CauseHurtCamFunc = MemoryUtil::findSignature("55 41 57 41 56 41 54 56 57 53 48 81 EC C0 00 00 00 48 8D AC 24 ? ? ? ? 48 C7 45 ? ? ? ? ? 48 89 CE 0F B6 CA"); // hurt cam
-	MobEffectListPtr = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 15 ? ? ? ? 48 8B 0C CA 48 85 C9 74 ? 48 8B 11"); // effect tbl
-	CameraClipCheck = 0;
-	PacketSenderVTable = 0;
-	BlockSourceVTable = 0;
-	PlayerVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 07 66 0F EF C0 F3 0F 7F 87"); // Player vtable
-	GameModeVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 01 48 89 51 08 48 C7 41 ? ? ? ? ? C7 41 ? ? ? ? ?"); // GameMode vt
-	LevelVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 07 48 8D 05 ? ? ? ? 48 89 47 ? 48 8D 05 ? ? ? ? 48 89 BD");
-	ItemStackVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 05 ? ? ? ? 0F B6 05 ? ? ? ? FE C8"); // ItemStack vt
-	ComplexInventoryTransactionVTable = (uintptr_t)MemoryUtil::getVtableFromSig("48 8D 05 ? ? ? ? 48 89 01 48 83 C1 10 E8 ? ? ? ? 40 F6 C7 01 74 ? BA 68 00 00 00"); // CxInvTx vt
-	bgfx_d3d12_flip = MemoryUtil::findSignature("41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ? 48 83 B9 ? ? ? ? 00");
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-	auto printAddr = [](const char* name, uintptr_t addr) {
-		printf("[SIG] %-42s : %s (0x%llX)\n", name, addr ? "OK" : "MISSING", static_cast<unsigned long long>(addr));
+	using namespace Signatures;
+	const SignatureEntry table[] = {
+		{ "ClientInstance_update", Patterns::ClientInstance_update, ResolveMode::Direct, &ClientInstance_update },
+		{ "ClientInstanceScreenModel_sendChatMessage", Patterns::ClientInstanceScreenModel_sendChatMessage, ResolveMode::CallTarget, &ClientInstanceScreenModel_sendChatMessage },
+		{ "ClientInstance_getLocalPlayer", Patterns::ClientInstance_getLocalPlayer, ResolveMode::Direct, &ClientInstance_getLocalPlayer },
+		{ "ClientInstance_getRegion", Patterns::ClientInstance_getRegion, ResolveMode::Direct, &ClientInstance_getRegion },
+		{ "Options_getGamma", Patterns::Options_getGamma, ResolveMode::Direct, &Options_getGamma },
+		{ "Options_getViewPerspective", Patterns::Options_getViewPerspective, ResolveMode::Direct, &Options_getViewPerspective },
+		{ "ScreenView_setUpAndRender", Patterns::ScreenView_setUpAndRender, ResolveMode::CallTarget, &ScreenView_setUpAndRender },
+		{ "BaseActorRenderContext_Constructor", Patterns::BaseActorRenderContext_Constructor, ResolveMode::Direct, &BaseActorRenderContext_Constructor },
+		{ "ItemInHandRenderer_render", Patterns::ItemInHandRenderer_render, ResolveMode::Direct, &ItemInHandRenderer_render },
+		{ "ItemInHandRenderer_renderOffhandItem", "", ResolveMode::Direct, &ItemInHandRenderer_renderOffhandItem },
+		{ "ItemRenderer_renderGuiItemNew", Patterns::ItemRenderer_renderGuiItemNew, ResolveMode::CallTarget, &ItemRenderer_renderGuiItemNew },
+		{ "Tessellator_begin", Patterns::Tessellator_begin, ResolveMode::Direct, &Tessellator_begin },
+		{ "Tessellator_vertex", Patterns::Tessellator_vertex, ResolveMode::Direct, &Tessellator_vertex },
+		{ "Tessellator_color", Patterns::Tessellator_color, ResolveMode::Direct, &Tessellator_color },
+		{ "MeshHelpers_renderMeshImmediately", Patterns::MeshHelpers_renderMeshImmediately, ResolveMode::Direct, &MeshHelpers_renderMeshImmediately },
+		{ "MobEquipmentPacket_MobEquipmentPacket", Patterns::MobEquipmentPacket_MobEquipmentPacket, ResolveMode::Direct, &MobEquipmentPacket_MobEquipmentPacket },
+		{ "LevelRenderer_renderLevel", Patterns::LevelRenderer_renderLevel, ResolveMode::CallTarget, &LevelRenderer_renderLevel },
+		{ "LevelRendererPlayer_getFov", Patterns::LevelRendererPlayer_getFov, ResolveMode::Direct, &LevelRendererPlayer_getFov },
+		{ "LevelRendererPlayer_renderHitSelect", Patterns::LevelRendererPlayer_renderHitSelect, ResolveMode::Direct, &LevelRendererPlayer_renderHitSelect },
+		{ "Actor_calculateAttackDamage", "", ResolveMode::Direct, &Actor_calculateAttackDamage },
+		{ "Actor_getNameTag", Patterns::Actor_getNameTag, ResolveMode::Direct, &Actor_getNameTag },
+		{ "Actor_getEffect", Patterns::Actor_getEffect, ResolveMode::Direct, &Actor_getEffect },
+		{ "Actor_hasEffect", "", ResolveMode::Direct, &Actor_hasEffect },
+		{ "Actor_setPos", Patterns::Actor_setPos, ResolveMode::Direct, &Actor_setPos },
+		{ "ActorCollision_hasHorizontalCollision", "", ResolveMode::Direct, &ActorCollision_hasHorizontalCollision },
+		{ "ActorCollision_setOnGround", "", ResolveMode::Direct, &ActorCollision_setOnGround },
+		{ "GameMode_baseUseItem", "", ResolveMode::Direct, &GameMode_baseUseItem },
+		{ "GameMode_getDestroyRate", "", ResolveMode::Direct, &GameMode_getDestroyRate },
+		{ "BlockSource_getSeenPercent", "", ResolveMode::Direct, &BlockSource_getSeenPercent },
+		{ "MobEffectInstance_getDisplayName", "", ResolveMode::Direct, &MobEffectInstance_getDisplayName },
+		{ "InventoryAction_Constructor", "", ResolveMode::Direct, &InventoryAction_Constructor },
+		{ "InventoryTransaction_addAction", Patterns::InventoryTransaction_addAction, ResolveMode::Direct, &InventoryTransaction_addAction },
+		{ "InventoryTransactionManager_addAction", "", ResolveMode::Direct, &InventoryTransactionManager_addAction },
+		{ "ItemStackBase_CopyConstructor", Patterns::ItemStackBase_CopyConstructor, ResolveMode::Direct, &ItemStackBase_CopyConstructor },
+		{ "ItemStack_EMPTY_ITEM", Patterns::ItemStack_EMPTY_ITEM, ResolveMode::RipPointer, &ItemStack_EMPTY_ITEM },
+		{ "ItemStackBase_isBlock", "", ResolveMode::Direct, &ItemStackBase_isBlock },
+		{ "ItemStack_getDestroySpeed", "", ResolveMode::Direct, &ItemStack_getDestroySpeed },
+		{ "Item_getDamageValue", Patterns::Item_getDamageValue, ResolveMode::Direct, &Item_getDamageValue },
+		{ "NetworkItemStackDescriptor_Constructor", Patterns::NetworkItemStackDescriptor_Constructor, ResolveMode::Direct, &NetworkItemStackDescriptor_Constructor },
+		{ "MinecraftPackets_createPacket", Patterns::MinecraftPackets_createPacket, ResolveMode::Direct, &MinecraftPackets_createPacket },
+		{ "InventoryTransactionPacket_Constructor", Patterns::InventoryTransactionPacket_Constructor, ResolveMode::Direct, &InventoryTransactionPacket_Constructor },
+		{ "KeyPressFunc", Patterns::KeyPressFunc, ResolveMode::Direct, &KeyPressFunc },
+		{ "KeyUpFunc", Patterns::KeyUpFunc, ResolveMode::Direct, &KeyUpFunc },
+		{ "KeyMouseFunc", Patterns::KeyMouseFunc, ResolveMode::Direct, &KeyMouseFunc },
+		{ "AppPlatform_lockCursor", Patterns::AppPlatform_lockCursor, ResolveMode::Direct, &AppPlatform_lockCursor },
+		{ "AppPlatform_releaseCursor", Patterns::AppPlatform_releaseCursor, ResolveMode::Direct, &AppPlatform_releaseCursor },
+		{ "AppPlatform_setCursorShape", Patterns::AppPlatform_setCursorShape, ResolveMode::Direct, &AppPlatform_setCursorShape },
+		{ "Mob_setSprinting", Patterns::Mob_setSprinting, ResolveMode::Direct, &Mob_setSprinting },
+		{ "Mob_getItemUseDuration", Patterns::Mob_getItemUseDuration, ResolveMode::Direct, &Mob_getItemUseDuration },
+		{ "Player_displayClientMessage", Patterns::Player_displayClientMessage, ResolveMode::Direct, &Player_displayClientMessage },
+		{ "Level_getHitResult", Patterns::Level_getHitResult, ResolveMode::Direct, &Level_getHitResult },
+		{ "Level_getLiquidHitResult", Patterns::Level_getLiquidHitResult, ResolveMode::Direct, &Level_getLiquidHitResult },
+		{ "GetCameraComponent", "", ResolveMode::Direct, &GetCameraComponent },
+		{ "CauseHurtCamFunc", Patterns::CauseHurtCamFunc, ResolveMode::Direct, &CauseHurtCamFunc },
+		{ "MobEffectListPtr", Patterns::MobEffectListPtr, ResolveMode::RipPointer, &MobEffectListPtr },
+		{ "CameraClipCheck", "", ResolveMode::Direct, &CameraClipCheck },
+		{ "PacketSenderVTable", "", ResolveMode::Direct, &PacketSenderVTable },
+		{ "BlockSourceVTable", "", ResolveMode::Direct, &BlockSourceVTable },
+		{ "PlayerVTable", Patterns::PlayerVTable, ResolveMode::RipPointer, &PlayerVTable },
+		{ "GameModeVTable", Patterns::GameModeVTable, ResolveMode::RipPointer, &GameModeVTable },
+		{ "LevelVTable", Patterns::LevelVTable, ResolveMode::RipPointer, &LevelVTable },
+		{ "ItemStackVTable", Patterns::ItemStackVTable, ResolveMode::RipPointer, &ItemStackVTable },
+		{ "ComplexInventoryTransactionVTable", Patterns::ComplexInventoryTransactionVTable, ResolveMode::RipPointer, &ComplexInventoryTransactionVTable },
+		{ "bgfx_d3d12_flip", Patterns::bgfx_d3d12_flip, ResolveMode::Direct, &bgfx_d3d12_flip }
 	};
-	printAddr("ClientInstance_update", ClientInstance_update);
-	printAddr("ClientInstanceScreenModel_sendChatMessage", ClientInstanceScreenModel_sendChatMessage);
-	printAddr("ClientInstance_getLocalPlayer", ClientInstance_getLocalPlayer);
-	printAddr("ClientInstance_getRegion", ClientInstance_getRegion);
-	printAddr("Options_getGamma", Options_getGamma);
-	printAddr("Options_getViewPerspective", Options_getViewPerspective);
-	printAddr("ScreenView_setUpAndRender", ScreenView_setUpAndRender);
-	printAddr("BaseActorRenderContext_Constructor", BaseActorRenderContext_Constructor);
-	printAddr("ItemInHandRenderer_render", ItemInHandRenderer_render);
-	printAddr("ItemInHandRenderer_renderOffhandItem", ItemInHandRenderer_renderOffhandItem);
-	printAddr("ItemRenderer_renderGuiItemNew", ItemRenderer_renderGuiItemNew);
-	printAddr("Tessellator_begin", Tessellator_begin);
-	printAddr("Tessellator_vertex", Tessellator_vertex);
-	printAddr("Tessellator_color", Tessellator_color);
-	printAddr("MeshHelpers_renderMeshImmediately", MeshHelpers_renderMeshImmediately);
-	printAddr("MobEquipmentPacket_MobEquipmentPacket", MobEquipmentPacket_MobEquipmentPacket);
-	printAddr("LevelRenderer_renderLevel", LevelRenderer_renderLevel);
-	printAddr("LevelRendererPlayer_getFov", LevelRendererPlayer_getFov);
-	printAddr("LevelRendererPlayer_renderHitSelect", LevelRendererPlayer_renderHitSelect);
-	printAddr("try_getActorEquipmentComponent", try_getActorEquipmentComponent);
-	printAddr("try_getActorHeadRotationComponent", try_getActorHeadRotationComponent);
-	printAddr("try_getActorTypeComponent", try_getActorTypeComponent);
-	printAddr("try_getDimensionTypeComponent", try_getDimensionTypeComponent);
-	printAddr("try_getMobBodyRotationComponent", try_getMobBodyRotationComponent);
-	printAddr("try_getMoveInputComponent", try_getMoveInputComponent);
-	printAddr("try_getRenderPositionComponent", try_getRenderPositionComponent);
-	printAddr("try_getRuntimeIDComponent", try_getRuntimeIDComponent);
-	printAddr("Actor_calculateAttackDamage", Actor_calculateAttackDamage);
-	printAddr("Actor_getNameTag", Actor_getNameTag);
-	printAddr("Actor_getEffect", Actor_getEffect);
-	printAddr("Actor_hasEffect", Actor_hasEffect);
-	printAddr("Actor_setPos", Actor_setPos);
-	printAddr("ActorCollision_hasHorizontalCollision", ActorCollision_hasHorizontalCollision);
-	printAddr("ActorCollision_setOnGround", ActorCollision_setOnGround);
-	printAddr("GameMode_baseUseItem", GameMode_baseUseItem);
-	printAddr("GameMode_getDestroyRate", GameMode_getDestroyRate);
-	printAddr("BlockSource_getSeenPercent", BlockSource_getSeenPercent);
-	printAddr("MobEffectInstance_getDisplayName", MobEffectInstance_getDisplayName);
-	printAddr("InventoryAction_Constructor", InventoryAction_Constructor);
-	printAddr("InventoryTransaction_addAction", InventoryTransaction_addAction);
-	printAddr("InventoryTransactionManager_addAction", InventoryTransactionManager_addAction);
-	printAddr("ItemStackBase_CopyConstructor", ItemStackBase_CopyConstructor);
-	printAddr("ItemStack_EMPTY_ITEM", ItemStack_EMPTY_ITEM);
-	printAddr("ItemStackBase_isBlock", ItemStackBase_isBlock);
-	printAddr("ItemStack_getDestroySpeed", ItemStack_getDestroySpeed);
-	printAddr("Item_getDamageValue", Item_getDamageValue);
-	printAddr("NetworkItemStackDescriptor_Constructor", NetworkItemStackDescriptor_Constructor);
-	printAddr("MinecraftPackets_createPacket", MinecraftPackets_createPacket);
-	printAddr("InventoryTransactionPacket_Constructor", InventoryTransactionPacket_Constructor);
-	printAddr("KeyPressFunc", KeyPressFunc);
-	printAddr("KeyUpFunc", KeyUpFunc);
-	printAddr("KeyMouseFunc", KeyMouseFunc);
-	printAddr("AppPlatform_lockCursor", AppPlatform_lockCursor);
-	printAddr("AppPlatform_releaseCursor", AppPlatform_releaseCursor);
-	printAddr("AppPlatform_setCursorShape", AppPlatform_setCursorShape);
-	printAddr("Mob_setSprinting", Mob_setSprinting);
-	printAddr("Mob_getItemUseDuration", Mob_getItemUseDuration);
-	printAddr("Player_displayClientMessage", Player_displayClientMessage);
-	printAddr("Level_getHitResult", Level_getHitResult);
-	printAddr("Level_getLiquidHitResult", Level_getLiquidHitResult);
-	printAddr("GetCameraComponent", GetCameraComponent);
-	printAddr("CauseHurtCamFunc", CauseHurtCamFunc);
-	printAddr("MobEffectListPtr", MobEffectListPtr);
-	printAddr("CameraClipCheck", CameraClipCheck);
-	printAddr("PacketSenderVTable", PacketSenderVTable);
-	printAddr("BlockSourceVTable", BlockSourceVTable);
-	printAddr("PlayerVTable", PlayerVTable);
-	printAddr("GameModeVTable", GameModeVTable);
-	printAddr("LevelVTable", LevelVTable);
-	printAddr("ItemStackVTable", ItemStackVTable);
-	printAddr("ComplexInventoryTransactionVTable", ComplexInventoryTransactionVTable);
-	printAddr("bgfx_d3d12_flip", bgfx_d3d12_flip);
-	fflush(stdout);
-#endif
+	validateAndPopulate(table, sizeof(table) / sizeof(table[0]), "lexical_sig_report.log");
 }

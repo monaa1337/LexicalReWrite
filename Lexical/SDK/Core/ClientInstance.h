@@ -8,6 +8,7 @@
 #include "GuiData.h"
 #include "ClientHMDState.h"
 #include "mce.h"
+#include "../Offsets.hpp"
 namespace MCR {
 	extern bool hasLiveMatrices;
 	bool worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize);
@@ -81,38 +82,33 @@ public:
 
 class ClientInstance {
 public:
-	CLASS_MEMBER(MinecraftGame*, mcGame, 0xC8); // "textures/ui/pointer" -> xrefs first function -> xref second line -> what acces to that vtable -> what acces to a2
-	CLASS_MEMBER(Minecraft*, minecraft, 0xD0);
-	CLASS_MEMBER(GuiData*, guiData, 0x668);	// 1.26.70.3 confirmed (vfunc 0x13A)
+	CLASS_MEMBER(MinecraftGame*, mcGame, Offsets::ClientInstance::mcGame);
+	CLASS_MEMBER(Minecraft*, minecraft, Offsets::ClientInstance::minecraft);
+	CLASS_MEMBER(GuiData*, guiData, Offsets::ClientInstance::guiData);
 public:
 	ClientHMDState* getHMDState() {
-		// Offset: 48 8d 8e ? ? ? ? 48 8b d6 e8 ? ? ? ? 90 48 8d 8e ? ? ? ? e8 + 3
-		return reinterpret_cast<ClientHMDState*>((uintptr_t)this + 0x5A8);
+		return reinterpret_cast<ClientHMDState*>((uintptr_t)this + Offsets::ClientInstance::hmdState);
 	}
 	BlockSource* getRegion() {
-		// 1.26.70.3: ClientInstance::getRegion vfunc 0x0C (was 0x1D/28)
-		return MemoryUtil::CallVFunc<0x0C, BlockSource*>(this);
+		return MemoryUtil::CallVFunc<Offsets::ClientInstance::vtGetRegion, BlockSource*>(this);
 	}
 
 	LocalPlayer* getLocalPlayer() {
-		// 1.26.70.3: ClientInstance::getLocalPlayer vfunc 0x0D (was 0x1E/29)
-		return MemoryUtil::CallVFunc<0x0D, LocalPlayer*>(this);
+		return MemoryUtil::CallVFunc<Offsets::ClientInstance::vtGetLocalPlayer, LocalPlayer*>(this);
 	}
 
 	GuiData* getGuiData() {
-		return MemoryUtil::CallVFunc<0x13A, GuiData*>(this);
+		return MemoryUtil::CallVFunc<Offsets::ClientInstance::vtGetGuiData, GuiData*>(this);
 	}
 
-	void playUI(std::string str, float a1, float a2)
-	{
+	void playUI(std::string str, float a1, float a2) {
 		if (this == nullptr)
 			return;
-
-		MemoryUtil::CallVFunc<338, void>(this, str, a1, a2);
+		MemoryUtil::CallVFunc<Offsets::ClientInstance::vtPlayUI, void>(this, str, a1, a2);
 	}
 
 	GLMatrix* getbadrefdef() {
-		return (GLMatrix*)((uintptr_t)(this) + 0x330);
+		return (GLMatrix*)((uintptr_t)(this) + Offsets::ClientInstance::badRefDef);
 	}
 
 	static bool tryReadOrigin(ClientInstance* ci, Vec3<float>& outOrigin) {
@@ -139,24 +135,22 @@ public:
 		Vec2<float> displaySize = gd ? gd->windowSizeReal : Vec2<float>(0.f, 0.f);
 		return MCR::worldToScreenReal(pos, screen, displaySize);
 	}
-	Vec2<float> getFov() { // Check for fov in clientinstance
+	Vec2<float> getFov() {
 		Vec2<float> fov;
-		fov.x = *(float*)(reinterpret_cast<uintptr_t>(this) + 0x6F0); // 1.21.2
-		fov.y = *(float*)(reinterpret_cast<uintptr_t>(this) + 0x704); // 1.21.2
+		fov.x = *(float*)(reinterpret_cast<uintptr_t>(this) + Offsets::ClientInstance::fovX);
+		fov.y = *(float*)(reinterpret_cast<uintptr_t>(this) + Offsets::ClientInstance::fovY);
 		return fov;
 	}
 
 	LevelRenderer* getLevelRenderer() {
-		return *reinterpret_cast<LevelRenderer**>(reinterpret_cast<uintptr_t>(this) + 0x1F0);
+		return *reinterpret_cast<LevelRenderer**>(reinterpret_cast<uintptr_t>(this) + Offsets::ClientInstance::levelRenderer);
 	}
 
 	void grabMouse() {
-		// 1.26.70.3: ClientInstance::grabCursor vfunc 280
-		MemoryUtil::CallVFunc<280, void>(this);
+		MemoryUtil::CallVFunc<Offsets::ClientInstance::vtGrabCursor, void>(this);
 	}
 
 	void releasebMouse() {
-		// 1.26.70.3: ClientInstance::releaseCursor vfunc 281
-		MemoryUtil::CallVFunc<281, void>(this);
+		MemoryUtil::CallVFunc<Offsets::ClientInstance::vtReleaseCursor, void>(this);
 	}
 };

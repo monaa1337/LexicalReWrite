@@ -3,6 +3,6 @@
 
 class NoHurtCam : public Module {
 public:
-
 	NoHurtCam();
+	void onClientTick() override;
 };

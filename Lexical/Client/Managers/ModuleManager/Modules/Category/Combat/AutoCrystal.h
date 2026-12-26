@@ -111,6 +111,7 @@ protected:
 	void breakCrystal(GameMode* gm);
 public:
 	AutoCrystal();
+	virtual void onClientTick() override;
 	virtual void onNormalTick(LocalPlayer* localPlayer) override;
 	virtual void onSendPacket(Packet* packet) override;
 };

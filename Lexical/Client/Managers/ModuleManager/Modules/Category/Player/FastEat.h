@@ -8,5 +8,6 @@ public:
 	FastEat();
 
 	virtual void onDisable() override;
+	virtual void onClientTick() override;
 	virtual void onNormalTick(LocalPlayer* actor) override;
 };

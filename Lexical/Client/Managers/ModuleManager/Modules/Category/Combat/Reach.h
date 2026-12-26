@@ -10,5 +10,7 @@ public:
 	Reach();
 
 	virtual void onEnable() override;
+	virtual void onDisable() override;
+	virtual void onClientTick() override;
 	virtual void onNormalTick(LocalPlayer* localPlayer) override;
 };

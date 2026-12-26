@@ -6,10 +6,20 @@ NoClip::NoClip() : Module("NoClip", "NoClip Fly", Category::MOVEMENT) {
     registerSetting(new SliderSetting<float>("Glide Value", "Value that how much u want to go down", &Glide, -0.02f, -0.3f, 0.f));
 }
 
+void NoClip::onClientTick() {
+    LocalPlayer* lp = Game::getLocalPlayer();
+    if (!lp) return;
+    onNormalTick(lp);
+}
+
 void NoClip::onNormalTick(LocalPlayer* localPlayer) {
-    localPlayer->stateVector->velocity = (0, Glide, 0);
+    if (!localPlayer) return;
+    StateVectorComponent* sv = localPlayer->getStateVectorComponent();
+    ActorRotationComponent* rot = localPlayer->getActorRotationComponent();
+    if (!sv || !rot) return;
+    sv->velocity = Vec3<float>(0.f, Glide, 0.f);
     if (Game::canUseMoveKeys()) {
-        float yaw = localPlayer->rotation->presentRot.y;
+        float yaw = rot->presentRot.y;
         bool isForward = Game::isKeyDown('W');
         bool isLeft = Game::isKeyDown('A');
         bool isBackward = Game::isKeyDown('S');
@@ -34,9 +44,9 @@ void NoClip::onNormalTick(LocalPlayer* localPlayer) {
             moveVec.z = sin(calcYaw) * hSpeed;
         }
         Vec3<float> newPos(
-            localPlayer->stateVector->pos.x + moveVec.x,
-            localPlayer->stateVector->pos.y + moveVec.y - Glide,
-            localPlayer->stateVector->pos.z + moveVec.z
+            sv->pos.x + moveVec.x,
+            sv->pos.y + moveVec.y - Glide,
+            sv->pos.z + moveVec.z
         );
         localPlayer->setPos(newPos);
     }

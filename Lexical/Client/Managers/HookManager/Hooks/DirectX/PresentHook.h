@@ -3,6 +3,7 @@
 #include "../../../../../Renderer/D2D.h"
 #include "../../../../Client.h"
 #include "../../../../../Utils/Logger.h"
+#include "../../../../../SDK/Offsets.hpp"
 #include <Windows.h>
 
 class PresentHook : public FuncHook {
@@ -67,9 +68,9 @@ private:
 	static bool readBgfxPointers(void* rendererCtx, IDXGISwapChain3*& swapChain, ID3D12Device*& d3d12Device, ID3D12CommandQueue*& cmdQueue) {
 		__try {
 			uintptr_t ctx = reinterpret_cast<uintptr_t>(rendererCtx);
-			swapChain = *reinterpret_cast<IDXGISwapChain3**>(ctx + 0x2D8);
-			d3d12Device = *reinterpret_cast<ID3D12Device**>(ctx + 0x400);
-			cmdQueue = *reinterpret_cast<ID3D12CommandQueue**>(ctx + 0xCC9268);
+			swapChain = *reinterpret_cast<IDXGISwapChain3**>(ctx + Offsets::Bgfx::swapChain);
+			d3d12Device = *reinterpret_cast<ID3D12Device**>(ctx + Offsets::Bgfx::d3d12Device);
+			cmdQueue = *reinterpret_cast<ID3D12CommandQueue**>(ctx + Offsets::Bgfx::cmdQueue);
 			return true;
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER) {

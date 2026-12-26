@@ -6,5 +6,6 @@ private:
 	int delay = 5;
 public:
 	BowSpam();
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 };

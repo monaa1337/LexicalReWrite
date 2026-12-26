@@ -12,6 +12,7 @@ public:
 	static inline bool isInitialized() { return initialized; }
 
 	static void DisplayClientMessage(const char* fmt, ...);
+	static void flushChatQueue();
 	static void init();
 	static void shutdown();
 };

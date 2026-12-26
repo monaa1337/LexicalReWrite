@@ -1,5 +1,6 @@
 #pragma once
 #include "../../Utils/MemoryUtil.h"
+#include "../Signatures.hpp"
 #include "../Render/MatrixStack.h"
 #include "HashedString.h"
 
@@ -26,7 +27,7 @@ namespace mce {
 
 	struct MaterialPtr {
 		static MaterialPtr* createMaterial(HashedString const& materialName) {
-			static void* materialCreator = (void*)MemoryUtil::getVtableFromSig("48 8B 05 ? ? ? ? 48 8D 55 ? 48 8D 0D ? ? ? ? 48 8B 40 ? FF 15 ? ? ? ? 48 8B F8");
+			static void* materialCreator = (void*)Signatures::scanPattern(Signatures::Patterns::MaterialCreator_ptr, Signatures::ResolveMode::RipPointer);
 			return MemoryUtil::CallVFunc<1, MaterialPtr*, HashedString const&>(materialCreator, materialName);
 		}
 	};

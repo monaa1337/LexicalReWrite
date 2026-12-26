@@ -6,6 +6,7 @@ public:
 	bool totem = false;
 	int popcounts = 0;
 	std::string names;
+	virtual void onClientTick() override;
 	virtual void onNormalTick(LocalPlayer* actor) override;
 	PopCounter();
 };

@@ -9,5 +9,6 @@ public:
 	AutoSprint();
 
 	std::string getModeText() override;
+	void onClientTick() override;
 	void onNormalTick(LocalPlayer* localPlayer) override;
 };

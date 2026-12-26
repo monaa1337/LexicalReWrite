@@ -1,7 +1,8 @@
 #pragma once
 #include "LevelRendererPlayer.h"
+#include "../Offsets.hpp"
 
 class LevelRenderer {
 public:
-	CLASS_MEMBER(LevelRendererPlayer*, levelRendererPlayer, 0x488);
+	CLASS_MEMBER(LevelRendererPlayer*, levelRendererPlayer, Offsets::LevelRenderer::levelRendererPlayer);
 };

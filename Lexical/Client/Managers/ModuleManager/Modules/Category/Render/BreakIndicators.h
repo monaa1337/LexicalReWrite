@@ -9,5 +9,6 @@ private:
 	int lineAlpha = 175;
 public:
 	void onLevelRender() override;
+	void onD2DRender() override;
 	BreakIndicators();
 };
