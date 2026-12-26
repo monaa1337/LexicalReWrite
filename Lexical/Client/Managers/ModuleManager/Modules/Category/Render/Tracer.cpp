@@ -67,23 +67,31 @@ void Tracer::onLevelRender() {
 
 void Tracer::onD2DRender() {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	ClientInstance* ci = Game::clientInstance;
-	if (!localPlayer || !ci || !localPlayer->level)
+	if (!localPlayer || !localPlayer->level)
 		return;
 
 	Vec2<float> windowSize = D2D::getWindowSize();
 	if (windowSize.x <= 0.f || windowSize.y <= 0.f)
 		return;
-	Vec2<float> start(windowSize.x / 2.f, windowSize.y);
 
-	for (auto& actor : localPlayer->level->getRuntimeActorList()) {
+	Vec2<float> start(windowSize.x * 0.5f, windowSize.y * 0.5f);
+	Vec3<float> lpEye;
+	if (safeReadTracerEyePos(localPlayer, lpEye)) {
+		Vec2<float> lpHeadScreen;
+		if (MCR::projectPoint(lpEye.add2(0.f, 0.25f, 0.f), lpHeadScreen)) {
+			start = lpHeadScreen;
+		}
+	}
+
+	const auto& actors = localPlayer->level->getRuntimeActorListRef();
+	for (Actor* actor : actors) {
 		if (!actor || actor == localPlayer) continue;
-		if (!TargetUtil::isTargetValid(actor, mobs)) continue;
+		if (!TargetUtil::isTargetValid(actor, mobs, 128.f)) continue;
 		Vec3<float> eyePos;
 		if (!safeReadTracerEyePos(actor, eyePos)) continue;
 		Vec2<float> screenPos;
-		if (safeTracerW2S(ci, eyePos, screenPos) && std::isfinite(screenPos.x) && std::isfinite(screenPos.y)) {
-			D2D::drawLine(start, screenPos, color, 1.5f);
+		if (MCR::projectPoint(eyePos.add2(0.f, 0.2f, 0.f), screenPos)) {
+			D2D::drawLine(start, screenPos, color, 1.25f);
 		}
 	}
 }

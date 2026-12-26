@@ -9,6 +9,8 @@ BreakIndicators::BreakIndicators() : Module("BreakIndicators", "Renders the prog
 
 void BreakIndicators::onLevelRender() {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
+	if (localPlayer == nullptr || Game::clientInstance == nullptr)
+		return;
 
 	BlockSource* region = Game::clientInstance->getRegion();
 	if (region == nullptr)
@@ -22,6 +24,8 @@ void BreakIndicators::onLevelRender() {
 	if (destroyProgress > 0.f) {
 		BlockPos blockLookingAt = gameMode->lastBreakPos;
 		Block* block = region->getBlock(blockLookingAt);
+		if (block == nullptr || block->blockLegacy == nullptr)
+			return;
 		AABB blockAABB;
 		block->blockLegacy->getOutline(block, region, &blockLookingAt, &blockAABB);
 

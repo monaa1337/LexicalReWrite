@@ -37,27 +37,37 @@ void ESP::onLevelRender() {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
 	if (!localPlayer || !localPlayer->level || !MCR::screenCtx || !MCR::tessellator || !MCR::blendMaterial)
 		return;
-	for (auto& entity : localPlayer->level->getRuntimeActorList()) {
-		if (!entity) continue;
-		if (TargetUtil::isTargetValid(entity, mobs)) {
-			AABB box;
-			if (!safeReadEspAABB(entity, box)) continue;
-			MCR::drawBox3dFilled(box, UIColor(color.r, color.g, color.b, alpha), UIColor(color.r, color.g, color.b, lineAlpha));
-		}
+	const auto& actors = localPlayer->level->getRuntimeActorListRef();
+	Vec3<float> lpPos = localPlayer->getPos();
+	for (Actor* entity : actors) {
+		if (!entity || entity == localPlayer) continue;
+		if (!TargetUtil::isTargetValid(entity, mobs, 128.f)) continue;
+		AABB box;
+		if (!safeReadEspAABB(entity, box)) continue;
+		if (lpPos.dist(box.lower) > 128.f) continue;
+		MCR::drawBox3dFilled(box, UIColor(color.r, color.g, color.b, alpha), UIColor(color.r, color.g, color.b, lineAlpha));
 	}
 }
 
 void ESP::onD2DRender() {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	ClientInstance* ci = Game::clientInstance;
-	if (!localPlayer || !ci || !localPlayer->level)
+	if (!localPlayer || !localPlayer->level)
 		return;
 
-	for (auto& entity : localPlayer->level->getRuntimeActorList()) {
+	Vec2<float> screenSize = D2D::getWindowSize();
+	if (screenSize.x <= 0.f || screenSize.y <= 0.f)
+		return;
+
+	const float maxBoxW = screenSize.x * 0.65f;
+	const float maxBoxH = screenSize.y * 0.90f;
+	const auto& actors = localPlayer->level->getRuntimeActorListRef();
+
+	for (Actor* entity : actors) {
 		if (!entity || entity == localPlayer) continue;
-		if (!TargetUtil::isTargetValid(entity, mobs)) continue;
+		if (!TargetUtil::isTargetValid(entity, mobs, 128.f)) continue;
 		AABB box;
 		if (!safeReadEspAABB(entity, box)) continue;
+		if (!std::isfinite(box.lower.x) || !std::isfinite(box.upper.y)) continue;
 
 		Vec3<float> corners[8] = {
 			{ box.lower.x, box.lower.y, box.lower.z },
@@ -74,7 +84,7 @@ void ESP::onD2DRender() {
 		int projected = 0;
 		for (int i = 0; i < 8; i++) {
 			Vec2<float> sp;
-			if (safeEspW2S(ci, corners[i], sp)) {
+			if (MCR::projectPoint(corners[i], sp)) {
 				if (sp.x < minX) minX = sp.x;
 				if (sp.y < minY) minY = sp.y;
 				if (sp.x > maxX) maxX = sp.x;
@@ -83,10 +93,19 @@ void ESP::onD2DRender() {
 			}
 		}
 
-		if (projected > 0 && maxX > minX && maxY > minY) {
-			Vec4<float> rect(minX, minY, maxX, maxY);
-			D2D::fillRectangle(rect, UIColor(color.r, color.g, color.b, alpha));
-			D2D::drawRectangle(rect, UIColor(color.r, color.g, color.b, lineAlpha), 1.5f);
-		}
+		if (projected < 2) continue;
+		float boxW = maxX - minX;
+		float boxH = maxY - minY;
+		if (boxW < 2.f || boxH < 2.f || boxW > maxBoxW || boxH > maxBoxH) continue;
+		if (maxX < 0.f || maxY < 0.f || minX > screenSize.x || minY > screenSize.y) continue;
+
+		if (minX < 0.f) minX = 0.f;
+		if (minY < 0.f) minY = 0.f;
+		if (maxX > screenSize.x) maxX = screenSize.x;
+		if (maxY > screenSize.y) maxY = screenSize.y;
+
+		Vec4<float> rect(minX, minY, maxX, maxY);
+		D2D::fillRectangle(rect, UIColor(color.r, color.g, color.b, alpha));
+		D2D::drawRectangle(rect, UIColor(color.r, color.g, color.b, lineAlpha), 1.5f);
 	}
 }
