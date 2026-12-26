@@ -34,7 +34,7 @@ void CommandManager::execute(const std::string& message) {
 	}
 
 	if (args.empty()) {
-		Client::DisplayClientMessage("Usage: %chelp", prefix); // empty prefix warning
+		Client::DisplayClientMessage("Usage: %chelp", prefix);
 		return;
 	}
 

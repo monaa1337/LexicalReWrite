@@ -90,7 +90,7 @@ void Tracer::onD2DRender() {
 		Vec3<float> eyePos;
 		if (!safeReadTracerEyePos(actor, eyePos)) continue;
 		Vec2<float> screenPos;
-		if (MCR::projectPoint(eyePos.add2(0.f, 0.2f, 0.f), screenPos)) {
+		if (MCR::projectTracerTarget(eyePos.add2(0.f, 0.2f, 0.f), screenPos)) {
 			D2D::drawLine(start, screenPos, color, 1.25f);
 		}
 	}

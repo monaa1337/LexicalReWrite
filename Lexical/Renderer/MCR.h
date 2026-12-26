@@ -51,6 +51,7 @@ namespace MCR {
 
 	void prepareFrameCamera();
 	bool projectPoint(const Vec3<float>& pos, Vec2<float>& out);
+	bool projectTracerTarget(const Vec3<float>& pos, Vec2<float>& out);
 	bool worldToScreen(const Vec3<float>& pos, Vec2<float>& out);
 	bool worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize);
 }
