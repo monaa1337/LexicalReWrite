@@ -8,12 +8,13 @@ private:
 	static inline func_t oFunc;
 
 	static __int64 LevelRenderer_renderLevelCallback(LevelRenderer* _this, ScreenContext* a2, __int64 a3) {
+		if (!oFunc)
+			return 0;
 		__int64 result = oFunc(_this, a2, a3);
-		if (Game::getLocalPlayer() != nullptr && _this->levelRendererPlayer != nullptr && MCR::blendMaterial != nullptr) {
+		if (_this != nullptr && a2 != nullptr) {
 			MCR::onRenderWorld(_this, a2);
 		}
 		return result;
-		//return oFunc(a1, a2, a3);
 	}
 public:
 	RenderLevelHook() {

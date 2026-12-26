@@ -1,4 +1,5 @@
 #include "NameTags.h"
+#include "../../../../../../Utils/Logger.h"
 
 float tagSize = 0.70f;
 UIColor friendColor = UIColor(0, 255, 255, 255);
@@ -75,21 +76,27 @@ void NameTags::onD2DRender() {
 	if (lvl == nullptr) return;
 	Vec3<float> lpEyePos, lpPos;
 	std::string* lpName = nullptr;
-	if (!safeReadActorData(lp, lpEyePos, lpPos, lpName)) return;
+	bool hasLpStateVec = false;
+	bool hasLpPos = false;
+	hasLpPos = safeReadActorData(lp, lpEyePos, lpPos, lpName);
+	hasLpStateVec = (lp->stateVector != nullptr);
 	std::vector<Actor*> actors;
 	if (!safeGetRuntimeActors(lvl, actors)) return;
+	int validCount = 0;
+	int renderedCount = 0;
 	for (Actor* actor : actors) {
 		if (actor == nullptr) continue;
 		if (TargetUtil::isTargetValid(actor) || (actor == lp && showSelf)) {
+			validCount++;
 			Vec3<float> eyePos, actorPos;
 			std::string* namePtr = nullptr;
 			if (!safeReadActorData(actor, eyePos, actorPos, namePtr)) continue;
 			Vec2<float> pos;
-			if (safeWorldToScreen(Game::clientInstance, eyePos.add2(0.f, 0.75f, 0.f), pos)) {
+			if (safeWorldToScreen(Game::clientInstance, eyePos.add2(0.f, 0.35f, 0.f), pos)) {
 				std::string name = *namePtr;
 
 				float textSize = 1.f * tagSize;
-				if (dynamicSize) {
+				if (dynamicSize && hasLpPos) {
 					float distance = lpPos.dist(actorPos);
 					float dynamicFactor;
 					if (distance <= 1.f) {
@@ -128,9 +135,21 @@ void NameTags::onD2DRender() {
 				if (underline)
 					D2D::fillRectangle(underlineRect, UIColor(255, 255, 255, 255));
 				D2D::drawText(textPos, sanitizedMessage, UIColor(255, 255, 255, 255), textSize, true);
+				renderedCount++;
 			}
 		}
 	}
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+	static int dbgFrame = 0;
+	if (++dbgFrame >= 120) {
+		dbgFrame = 0;
+		if (renderedCount == 0) {
+			logF("[NameTags] hasLpStateVec=%d lpName=%d hasLiveMatrices=%d actors=%zu valid=%d rendered=%d",
+				hasLpStateVec ? 1 : 0, lpName != nullptr ? 1 : 0, MCR::hasLiveMatrices ? 1 : 0,
+				actors.size(), validCount, renderedCount);
+		}
+	}
+#endif
 }
 
 int waitForInit = 0;

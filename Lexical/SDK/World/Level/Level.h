@@ -41,23 +41,61 @@ public:
 	std::unordered_map<mcUUID, PlayerListEntry>& getPlayerMap() {
 		return hat::member_at<std::unordered_map<mcUUID, PlayerListEntry>>(this, 0x1BC8);
 	}
-	static bool tryCallRuntimeActorList(Level* lvl, std::vector<Actor*>* outList) {
-		if (!lvl || !outList)
+	struct RawActorVector {
+		Actor** begin = nullptr;
+		Actor** end = nullptr;
+		Actor** cap = nullptr;
+	};
+
+	static bool tryCopyRawActors(Level* lvl, Actor** dst, size_t maxCount, size_t& outCount) {
+		outCount = 0;
+		if (!lvl || reinterpret_cast<uintptr_t>(lvl) < 0x10000 || !dst || maxCount == 0)
 			return false;
+		RawActorVector raw;
 		__try {
-			MemoryUtil::CallVFunc<0x145, decltype(outList)>(lvl, outList); // 1.26.70.3: 0x145
+			MemoryUtil::CallVFunc<0x145, RawActorVector*>(lvl, &raw);
+			if (!raw.begin || reinterpret_cast<uintptr_t>(raw.begin) < 0x10000 || raw.end < raw.begin)
+				return false;
+			ptrdiff_t count = raw.end - raw.begin;
+			if (count <= 0 || count > 4096)
+				return false;
+			size_t toCopy = static_cast<size_t>(count);
+			if (toCopy > maxCount)
+				toCopy = maxCount;
+			size_t outIdx = 0;
+			for (size_t i = 0; i < toCopy; ++i) {
+				Actor* a = raw.begin[i];
+				uintptr_t ap = reinterpret_cast<uintptr_t>(a);
+				if (ap >= 0x10000 && ap < 0x00007FFFFFFFFFFF && (ap & 0x7) == 0) {
+					dst[outIdx++] = a;
+				}
+			}
+			outCount = outIdx;
 			return true;
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER) {
-			outList->clear();
+			outCount = 0;
 			return false;
 		}
 	}
 
 	std::vector<Actor*> getRuntimeActorList() {
-		std::vector<Actor*> listOut;
-		tryCallRuntimeActorList(this, &listOut);
-		return listOut;
+		static std::vector<Actor*> cached;
+		static Level* lastLevel = nullptr;
+		static ULONGLONG lastFetchMs = 0;
+
+		ULONGLONG now = GetTickCount64();
+		if (this != lastLevel || (now - lastFetchMs) >= 16) {
+			lastLevel = this;
+			lastFetchMs = now;
+			Actor* temp[4096];
+			size_t count = 0;
+			cached.clear();
+			if (tryCopyRawActors(this, temp, 4096, count) && count > 0) {
+				cached.assign(temp, temp + count);
+			}
+		}
+		return cached;
 	}
 
 

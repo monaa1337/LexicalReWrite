@@ -11,4 +11,5 @@ private:
 public:
 	ESP();
 	void onLevelRender() override;
+	void onD2DRender() override;
 };

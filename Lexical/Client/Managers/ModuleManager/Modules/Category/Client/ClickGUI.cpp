@@ -44,6 +44,15 @@ static HWND getGameWindowHandle() {
 
 static WNDPROC oGameWndProc = nullptr;
 static HWND hookedGameHwnd = nullptr;
+static ULONGLONG lastToggleMs = 0;
+
+bool ClickGUI::canToggleClickGui() {
+	ULONGLONG now = GetTickCount64();
+	if (now - lastToggleMs < 150)
+		return false;
+	lastToggleMs = now;
+	return true;
+}
 
 static LRESULT CALLBACK clickGuiWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 	if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP || msg == WM_CHAR) {
@@ -53,18 +62,22 @@ static LRESULT CALLBACK clickGuiWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 			int key = static_cast<int>(wParam);
 			if (msg == WM_CHAR)
 				return 0;
+			if (!isDown) {
+				if (key >= 0 && key < 256)
+					Game::setKeyState(static_cast<uint32_t>(key), false);
+				return 0;
+			}
 			if (key == VK_ESCAPE) {
-				if (isDown)
+				if ((lParam & (1 << 30)) == 0 && ClickGUI::canToggleClickGui())
 					clickGuiMod->setEnabled(false); // esc closes gui
 				return 0;
 			}
 			if (key == clickGuiMod->getKeybind()) {
-				if (isDown && ((lParam & (1 << 30)) == 0))
+				if ((lParam & (1 << 30)) == 0 && ClickGUI::canToggleClickGui())
 					clickGuiMod->setEnabled(false); // insert toggles gui
 				return 0;
 			}
-			if (isDown)
-				clickGuiMod->onKeyUpdate(key, true);
+			clickGuiMod->onKeyUpdate(key, true);
 			return 0; // block game keys
 		}
 	}
@@ -136,7 +149,7 @@ bool ClickGUI::isVisible() {
 
 void ClickGUI::onKeyUpdate(int key, bool isDown) {
 	if (!isEnabled()) {
-		if (key == getKeybind() && isDown && Game::getLocalPlayer() != nullptr) {
+		if (key == getKeybind() && isDown && Game::getLocalPlayer() != nullptr && canToggleClickGui()) {
 			setEnabled(true);
 		}
 	}
@@ -150,7 +163,7 @@ void ClickGUI::onKeyUpdate(int key, bool isDown) {
 					return;
 				}
 			}
-			if (key == getKeybind() || key == VK_ESCAPE) {
+			if ((key == getKeybind() || key == VK_ESCAPE) && canToggleClickGui()) {
 				setEnabled(false);
 			}
 		}

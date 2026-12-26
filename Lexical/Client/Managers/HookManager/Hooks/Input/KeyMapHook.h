@@ -3,13 +3,13 @@
 
 class KeyMapHook : public FuncHook {
 public:
-	using func_t = __int64(__fastcall*)(void*, int);
+	using func_t = __int64(__fastcall*)(void*, int, __int64, __int64); // raw r8/r9 fwd
 	static inline func_t oFunc = nullptr;
 	static inline func_t oKeyUpFunc = nullptr;
 	static inline void* keyboardInstance = nullptr;
 
 private:
-	static __int64 KeyInputCallback(void* thisPtr, int key) {
+	static __int64 KeyInputCallback(void* thisPtr, int key, __int64 a3, __int64 a4) {
 		if (thisPtr != nullptr) {
 			keyboardInstance = thisPtr;
 		}
@@ -22,17 +22,13 @@ private:
 			clickGuiMod->onKeyUpdate(key, true);
 			return 0;
 		}
-		if (clickGuiMod != nullptr && key == clickGuiMod->getKeybind()) {
-			clickGuiMod->onKeyUpdate(key, true);
-			return 0;
-		}
 
 		if (Game::canUseMoveKeys()) {
 			ModuleManager::onKeyUpdate(key, true);
 		}
 
 		if (oFunc != nullptr) {
-			return oFunc(thisPtr, key);
+			return oFunc(thisPtr, key, a3, a4);
 		}
 		return 0;
 	}
@@ -46,12 +42,12 @@ public:
 		}
 		if (down) {
 			if (oFunc != nullptr) {
-				oFunc(keyboardInstance, static_cast<int>(key));
+				oFunc(keyboardInstance, static_cast<int>(key), 0, 0);
 			}
 		}
 		else {
 			if (oKeyUpFunc != nullptr) {
-				oKeyUpFunc(keyboardInstance, static_cast<int>(key));
+				oKeyUpFunc(keyboardInstance, static_cast<int>(key), 0, 0);
 			}
 		}
 	}
@@ -68,7 +64,7 @@ public:
 
 class KeyUpHook : public FuncHook {
 private:
-	static __int64 KeyUpCallback(void* thisPtr, int key) {
+	static __int64 KeyUpCallback(void* thisPtr, int key, __int64 a3, __int64 a4) {
 		if (thisPtr != nullptr) {
 			KeyMapHook::keyboardInstance = thisPtr;
 		}
@@ -87,7 +83,7 @@ private:
 		}
 
 		if (KeyMapHook::oKeyUpFunc != nullptr) {
-			return KeyMapHook::oKeyUpFunc(thisPtr, key);
+			return KeyMapHook::oKeyUpFunc(thisPtr, key, a3, a4);
 		}
 		return 0;
 	}

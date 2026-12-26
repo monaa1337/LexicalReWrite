@@ -8,6 +8,10 @@
 #include "GuiData.h"
 #include "ClientHMDState.h"
 #include "mce.h"
+namespace MCR {
+	extern bool hasLiveMatrices;
+	bool worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize);
+}
 struct GLMatrix {
 public:
 	float matrix[16];
@@ -135,6 +139,10 @@ public:
 			return false;
 		}
 		Vec2<float> displaySize = getguiData()->windowSizeReal;
+
+		if (MCR::hasLiveMatrices) {
+			return MCR::worldToScreenReal(pos, screen, displaySize);
+		}
 
 		Vec3<float> origin{};
 		if (!tryReadOrigin(this, origin)) return false; // 1.26.70.3: safe lrp read

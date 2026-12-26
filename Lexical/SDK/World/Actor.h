@@ -158,16 +158,31 @@ public:
         return setInvis(this, invisible);
     }
 
+    static bool tryReadPos(Actor* a, Vec3<float>& outPos) {
+        if (!a || reinterpret_cast<uintptr_t>(a) < 0x10000)
+            return false;
+        __try {
+            StateVectorComponent* sv = a->stateVector;
+            if (!sv || reinterpret_cast<uintptr_t>(sv) < 0x10000)
+                return false;
+            outPos = sv->pos;
+            return true;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) {
+            return false;
+        }
+    }
+
     Vec3<float> getPos() {
-        if (!stateVector)
-            return Vec3<float>(0.f, 0.f, 0.f);
-        return stateVector->pos;
+        Vec3<float> p(0.f, 0.f, 0.f);
+        tryReadPos(this, p);
+        return p;
     }
 
     Vec3<float> getEyePos() {
         RenderPositionComponent* rpc = getRenderPositionComponent();
         if (!rpc)
-            return getPos();
+            return getPos().add2(0.f, 1.62f, 0.f);
         return rpc->eyePos;
     }
 
@@ -259,7 +274,10 @@ public:
     }
 
     AttributeInstance* getAttribute(int id) {
-        auto& map = getAttributesComponent()->baseAttributeMap.attributes;
+        AttributesComponent* ac = getAttributesComponent();
+        if (!ac)
+            return nullptr;
+        auto& map = ac->baseAttributeMap.attributes;
         auto it = map.find(id);
         if (it != map.end()) {
             return &it->second;
@@ -268,26 +286,32 @@ public:
     }
 
     int32_t getHurtTime() {
-        return getComponent<MobHurtTimeComponent>()->hurtTime;
+        MobHurtTimeComponent* c = getComponent<MobHurtTimeComponent>();
+        return c ? c->hurtTime : 0;
     }
 
     AttributeInstance* getAttribute(AttributeId id) {
         return getAttribute((int)id);
     }
     float getFallDistance() {
-        return getComponent<FallDistanceComponent>()->fallDistance;
+        FallDistanceComponent* c = getComponent<FallDistanceComponent>();
+        return c ? c->fallDistance : 0.f;
     }
 
     void setFallDistance(float distance) {
-        getComponent<FallDistanceComponent>()->fallDistance = distance;
+        FallDistanceComponent* c = getComponent<FallDistanceComponent>();
+        if (c)
+            c->fallDistance = distance;
     }
 
     float getAbsorption() {
-        return getAttribute(AttributeId::Absorption)->currentValue;
+        AttributeInstance* attr = getAttribute(AttributeId::Absorption);
+        return attr ? attr->currentValue : 0.f;
     }
 
     float getHealth() {
-        return getAttribute(AttributeId::Health)->currentValue;
+        AttributeInstance* attr = getAttribute(AttributeId::Health);
+        return attr ? attr->currentValue : 0.f;
     }
 
     void lerpMotion(const Vec3<float>& delta) {

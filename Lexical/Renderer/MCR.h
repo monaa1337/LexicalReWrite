@@ -30,6 +30,9 @@ namespace MCR {
 	extern Font* mcFont;
 	extern Vec3<float> origin;
 	extern float deltaTime;
+	extern glm::mat4 lastViewMatrix;
+	extern glm::mat4 lastProjMatrix;
+	extern bool hasLiveMatrices;
 	extern std::vector<Render3dData> quad3dRenderList;
 	extern std::vector<Render3dData> line3dRenderList;
 
@@ -47,4 +50,5 @@ namespace MCR {
 	void drawBox3dFilled(const AABB& aabb, const UIColor& color, const UIColor& lineColor, float scale = 1.0f);
 
 	bool worldToScreen(const Vec3<float>& pos, Vec2<float>& out);
+	bool worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize);
 }

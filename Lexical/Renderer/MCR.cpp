@@ -14,10 +14,67 @@ mce::MaterialPtr* MCR::blendMaterial = nullptr;
 Font* MCR::mcFont = nullptr;
 Vec3<float> MCR::origin;
 float MCR::deltaTime = 0.016f;
+glm::mat4 MCR::lastViewMatrix = glm::mat4(1.0f);
+glm::mat4 MCR::lastProjMatrix = glm::mat4(1.0f);
+bool MCR::hasLiveMatrices = false;
 std::vector<MCR::Render3dData> MCR::quad3dRenderList;
 std::vector<MCR::Render3dData> MCR::line3dRenderList;
 
+static bool tryReadStackTop(uintptr_t stackAddr, glm::mat4& outMat) {
+	if (stackAddr < 0x10000)
+		return false;
+	__try {
+		uintptr_t dequeAddr = stackAddr + 0x08;
+		glm::mat4** map = *reinterpret_cast<glm::mat4***>(dequeAddr + 0x00);
+		size_t mapSize = *reinterpret_cast<size_t*>(dequeAddr + 0x08);
+		size_t off = *reinterpret_cast<size_t*>(dequeAddr + 0x10);
+		size_t size = *reinterpret_cast<size_t*>(dequeAddr + 0x18);
+		if (!map || reinterpret_cast<uintptr_t>(map) < 0x10000 || mapSize == 0 || size == 0)
+			return false;
+		size_t idx = (off + size - 1) & (mapSize - 1);
+		glm::mat4* top = map[idx];
+		if (!top || reinterpret_cast<uintptr_t>(top) < 0x10000)
+			return false;
+		outMat = *top;
+		return true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+static bool tryCaptureCameraMatrices(ScreenContext* sc, glm::mat4& outView, glm::mat4& outProj) {
+	if (!sc || reinterpret_cast<uintptr_t>(sc) < 0x10000)
+		return false;
+	__try {
+		uintptr_t camera = *reinterpret_cast<uintptr_t*>(reinterpret_cast<uintptr_t>(sc) + 0x18);
+		if (camera < 0x10000)
+			return false;
+		return tryReadStackTop(camera + 0x00, outView) && tryReadStackTop(camera + 0x80, outProj);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+static bool tryReadRealOrigin(LevelRenderer* lr, Vec3<float>& outOrigin) {
+	if (!lr || reinterpret_cast<uintptr_t>(lr) < 0x10000)
+		return false;
+	__try {
+		LevelRendererPlayer* lrp = lr->levelRendererPlayer;
+		if (!lrp || reinterpret_cast<uintptr_t>(lrp) < 0x10000)
+			return false;
+		outOrigin = lrp->realOrigin;
+		return true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
 void MCR::onRenderScreen(MinecraftUIRenderContext* ctx) {
+	if (!ctx || !ctx->screenContext || !ctx->clientInstance || !ctx->clientInstance->mcGame)
+		return;
 	baseActorRenderCtx = BaseActorRenderContext(ctx->screenContext, ctx->clientInstance, ctx->clientInstance->mcGame);
 	renderCtx = ctx;
 	screenCtx = ctx->screenContext;
@@ -38,11 +95,25 @@ void MCR::onRenderScreen(MinecraftUIRenderContext* ctx) {
 }
 
 void MCR::onRenderWorld(LevelRenderer* levelRenderer, ScreenContext* screenContext) {
+	ScreenContext* activeSc = screenContext ? screenContext : screenCtx;
+	glm::mat4 viewMat{}, projMat{};
+	if (tryCaptureCameraMatrices(activeSc, viewMat, projMat)) {
+		lastViewMatrix = viewMat;
+		lastProjMatrix = projMat;
+		hasLiveMatrices = true;
+	}
+
+	Vec3<float> newOrigin{};
+	if (tryReadRealOrigin(levelRenderer, newOrigin)) {
+		origin = newOrigin;
+	}
 
 	quad3dRenderList.clear();
 	line3dRenderList.clear();
 
-	origin = levelRenderer->levelRendererPlayer->realOrigin;
+	if (!levelRenderer || !levelRenderer->levelRendererPlayer || !blendMaterial || !tessellator || !currentColor || !screenCtx)
+		return;
+
 	ModuleManager::onLevelRender();
 
 	setColor(mce::Color(1.f, 1.f, 1.f, 1.f));
@@ -273,8 +344,41 @@ void MCR::drawBox3dFilled(const AABB& aabb, const UIColor& color, const UIColor&
 	}
 }
 
+bool MCR::worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize) {
+	if (!hasLiveMatrices || displaySize.x <= 0.f || displaySize.y <= 0.f)
+		return false;
+
+	Vec3<float> rel{
+		pos.x - origin.x,
+		pos.y - origin.y,
+		pos.z - origin.z
+	};
+
+	glm::vec4 clip = (lastProjMatrix * lastViewMatrix) * glm::vec4(rel.x, rel.y, rel.z, 1.0f);
+	if (clip.w <= 0.001f)
+		return false;
+
+	clip /= clip.w;
+	if (clip.x < -1.5f || clip.x > 1.5f || clip.y < -1.5f || clip.y > 1.5f)
+		return false;
+
+	out = Vec2<float>(
+		(clip.x + 1.0f) * (0.5f * displaySize.x),
+		(1.0f - clip.y) * (0.5f * displaySize.y)
+	);
+	return true;
+}
+
 bool MCR::worldToScreen(const Vec3<float>& pos, Vec2<float>& out) {
+	if (!Game::clientInstance || !Game::clientInstance->guiData)
+		return false;
+
+	if (hasLiveMatrices)
+		return worldToScreenReal(pos, out, Game::clientInstance->guiData->windowSizeScaled);
+
 	ClientHMDState* hmdState = Game::clientInstance->getHMDState();
+	if (!hmdState)
+		return false;
 	Vec2<float> screenSize = Game::clientInstance->guiData->windowSizeScaled;
 
 	Vec3<float> relativePos{

@@ -19,8 +19,14 @@ private:
 			}
 		}
 		if (oFunc != nullptr) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+			logF("[CHAT] send: %s (oFunc=%p)", message.c_str(), (void*)oFunc);
+#endif
 			return oFunc(_this, message);
 		}
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		logF("[CHAT] send: %s (oFunc=%p)", message.c_str(), (void*)oFunc);
+#endif
 		return false;
 	}
 public:

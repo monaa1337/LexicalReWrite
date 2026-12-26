@@ -64,6 +64,7 @@ public:
 
 	void InitClickGUI();
 	void Render();
+	static bool canToggleClickGui();
 
 	void onLoadConfig(void* conf) override;
 	void onSaveConfig(void* conf) override;

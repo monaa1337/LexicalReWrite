@@ -117,8 +117,8 @@ void ModuleManager::onClientTick() {
 			int bind = clickGuiMod->getKeybind();
 			if (bind > 0 && bind < 256) {
 				bool down = (GetAsyncKeyState(bind) & 0x8000) != 0;
-				if (down && !lastClickGuiKeyDown) {
-					clickGuiMod->toggle();
+				if (down && !lastClickGuiKeyDown && ClickGUI::canToggleClickGui()) {
+					clickGuiMod->toggle(); // single toggle + debounce
 				}
 				lastClickGuiKeyDown = down;
 			}

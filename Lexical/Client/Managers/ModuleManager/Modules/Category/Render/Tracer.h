@@ -8,4 +8,5 @@ private:
 public:
 	Tracer();
 	void onLevelRender() override;
+	void onD2DRender() override;
 };
