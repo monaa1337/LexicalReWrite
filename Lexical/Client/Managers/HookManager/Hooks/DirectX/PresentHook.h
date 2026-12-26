@@ -110,7 +110,7 @@ private:
 			float dpi = window ? (float)GetDpiForWindow(window) : 96.f;
 
 			if (readOk && swapChain && d3d12Device && cmdQueue) {
-				D2D::NewFrameD3D12(swapChain, d3d12Device, cmdQueue, dpi);
+				D2D::NewFrameD3D12(swapChain, d3d12Device, cmdQueue, 96.f);
 				D2D::Render();
 				D2D::EndFrame();
 			}

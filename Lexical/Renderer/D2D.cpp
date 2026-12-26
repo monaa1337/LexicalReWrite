@@ -216,8 +216,8 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 		D2D1_BITMAP_PROPERTIES1 bitmapProps = D2D1::BitmapProperties1(
 			D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
 			D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_PREMULTIPLIED),
-			fxdpi,
-			fxdpi
+			96.f,
+			96.f
 		);
 
 		for (UINT i = 0; i < bufferCount; i++) {
@@ -481,8 +481,8 @@ void D2D::Flush() {
 Vec2<float> D2D::getWindowSize() {
 	if (!sourceBitmap)
 		return Vec2<float>(0.f, 0.f);
-	D2D1_SIZE_U size = sourceBitmap->GetPixelSize();
-	return Vec2<float>((float)size.width, (float)size.height);
+	D2D1_SIZE_F size = sourceBitmap->GetSize();
+	return Vec2<float>(size.width, size.height);
 }
 
 void D2D::drawText(const Vec2<float>& textPos, const std::string& textStr, const UIColor& color, float textSize, bool storeTextLayout) {

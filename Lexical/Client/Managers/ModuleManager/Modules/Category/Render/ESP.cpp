@@ -7,14 +7,25 @@ ESP::ESP() : Module("ESP", "Highlights player/entity", Category::RENDER) {
 	registerSetting(new BoolSetting("Mobs", "NULL", &mobs, false));
 }
 
-static bool safeReadEspAABB(Actor* actor, AABB& outAabb) {
+static bool safeReadEspBox(Actor* actor, AABB& outAabb) {
 	if (!actor || reinterpret_cast<uintptr_t>(actor) < 0x10000)
 		return false;
-	AABBShapeComponent* shape = actor->getAABBShapeComponent();
-	if (!shape)
-		return false;
 	__try {
-		outAabb = shape->aabb;
+		Vec3<float> eyePos = actor->getEyePos();
+		if (!std::isfinite(eyePos.x) || !std::isfinite(eyePos.y) || !std::isfinite(eyePos.z))
+			return false;
+		float halfW = 0.32f;
+		float height = 1.82f;
+		AABBShapeComponent* shape = actor->getAABBShapeComponent();
+		if (shape && std::isfinite(shape->width) && shape->width > 0.1f && shape->width < 4.0f) {
+			halfW = shape->width * 0.5f;
+		}
+		if (shape && std::isfinite(shape->height) && shape->height > 0.2f && shape->height < 5.0f) {
+			height = shape->height;
+		}
+		float feetY = eyePos.y - 1.62f;
+		outAabb.lower = Vec3<float>(eyePos.x - halfW, feetY, eyePos.z - halfW);
+		outAabb.upper = Vec3<float>(eyePos.x + halfW, feetY + height, eyePos.z + halfW);
 		return true;
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {
@@ -43,7 +54,7 @@ void ESP::onLevelRender() {
 		if (!entity || entity == localPlayer) continue;
 		if (!TargetUtil::isTargetValid(entity, mobs, 128.f)) continue;
 		AABB box;
-		if (!safeReadEspAABB(entity, box)) continue;
+		if (!safeReadEspBox(entity, box)) continue;
 		if (lpPos.dist(box.lower) > 128.f) continue;
 		MCR::drawBox3dFilled(box, UIColor(color.r, color.g, color.b, alpha), UIColor(color.r, color.g, color.b, lineAlpha));
 	}
@@ -66,7 +77,7 @@ void ESP::onD2DRender() {
 		if (!entity || entity == localPlayer) continue;
 		if (!TargetUtil::isTargetValid(entity, mobs, 128.f)) continue;
 		AABB box;
-		if (!safeReadEspAABB(entity, box)) continue;
+		if (!safeReadEspBox(entity, box)) continue;
 		if (!std::isfinite(box.lower.x) || !std::isfinite(box.upper.y)) continue;
 
 		Vec3<float> corners[8] = {

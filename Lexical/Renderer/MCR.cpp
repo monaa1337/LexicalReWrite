@@ -550,6 +550,62 @@ bool MCR::projectPoint(const Vec3<float>& pos, Vec2<float>& out) {
 	return true;
 }
 
+bool MCR::projectTracerTarget(const Vec3<float>& pos, Vec2<float>& out) {
+	if (!g_frameValid)
+		return false;
+	if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
+		return false;
+
+	glm::vec4 clip = g_frameMvp * glm::vec4(pos.x - g_frameOrigin.x, pos.y - g_frameOrigin.y, pos.z - g_frameOrigin.z, 1.0f);
+	float halfW = 0.5f * g_frameSize.x;
+	float halfH = 0.5f * g_frameSize.y;
+
+	if (clip.w > 0.05f) {
+		float invW = 1.0f / clip.w;
+		float ndcX = clip.x * invW;
+		float ndcY = clip.y * invW;
+		if (std::isfinite(ndcX) && std::isfinite(ndcY)) {
+			float sx = (ndcX + 1.0f) * halfW;
+			float sy = (1.0f - ndcY) * halfH;
+			if (sx >= 0.f && sx <= g_frameSize.x && sy >= 0.f && sy <= g_frameSize.y) {
+				out.x = sx;
+				out.y = sy;
+				return true;
+			}
+			float dx = sx - halfW;
+			float dy = sy - halfH;
+			float scale = 1.0f;
+			if (fabsf(dx) > 0.001f) {
+				float tx = (halfW - 2.f) / fabsf(dx);
+				if (tx < scale) scale = tx;
+			}
+			if (fabsf(dy) > 0.001f) {
+				float ty = (halfH - 2.f) / fabsf(dy);
+				if (ty < scale) scale = ty;
+			}
+			out.x = halfW + dx * scale;
+			out.y = halfH + dy * scale;
+			return true;
+		}
+	}
+
+	float dx = -clip.x;
+	float dy = clip.y;
+	if (!std::isfinite(dx) || !std::isfinite(dy))
+		return false;
+	if (fabsf(dx) < 0.0001f && fabsf(dy) < 0.0001f) {
+		out.x = halfW;
+		out.y = g_frameSize.y - 2.f;
+		return true;
+	}
+	float sx = (fabsf(dx) > 0.0001f) ? (halfW - 2.f) / fabsf(dx) : FLT_MAX;
+	float sy = (fabsf(dy) > 0.0001f) ? (halfH - 2.f) / fabsf(dy) : FLT_MAX;
+	float scale = (sx < sy) ? sx : sy;
+	out.x = halfW + dx * scale;
+	out.y = halfH + dy * scale;
+	return true;
+}
+
 bool MCR::worldToScreen(const Vec3<float>& pos, Vec2<float>& out) {
 	if (g_frameValid)
 		return projectPoint(pos, out);
