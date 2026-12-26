@@ -49,6 +49,8 @@ namespace MCR {
 	void drawItemDurability(ItemStack* item, Vec2<float> itemPos, float scale, float opacity, int mode);
 	void drawBox3dFilled(const AABB& aabb, const UIColor& color, const UIColor& lineColor, float scale = 1.0f);
 
+	void prepareFrameCamera();
+	bool projectPoint(const Vec3<float>& pos, Vec2<float>& out);
 	bool worldToScreen(const Vec3<float>& pos, Vec2<float>& out);
 	bool worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize);
 }

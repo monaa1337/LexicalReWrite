@@ -341,14 +341,7 @@ void D2D::Render() {
 	if (!initD2D || !d2dDeviceContext || !sourceBitmap)
 		return;
 
-	// NameTags
-	{
-		// Prevents NamTags render override HUD and Watermark
-		/*static NameTags* nameTagsMod = ModuleManager::getModule<NameTags>();
-		if (nameTagsMod->isEnabled())
-			nameTagsMod->Render();*/
-	}
-
+	MCR::prepareFrameCamera();
 	ModuleManager::onD2DRender();
 	NotificationManager::Render();
 

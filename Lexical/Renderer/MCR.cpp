@@ -3,6 +3,10 @@
 #include "../Client/Client.h"
 #include "../SDK/Game.h"
 #include "../Libs/imgui/imgui.h"
+#include <mutex>
+#include <cmath>
+
+static std::mutex g_matrixMutex;
 
 
 BaseActorRenderContext MCR::baseActorRenderCtx;
@@ -95,18 +99,44 @@ void MCR::onRenderScreen(MinecraftUIRenderContext* ctx) {
 	MCR::renderCtx->flushText(0.f);
 }
 
+static bool isValidMatrix4(const glm::mat4& m) {
+	for (int c = 0; c < 4; ++c) {
+		for (int r = 0; r < 4; ++r) {
+			if (!std::isfinite(m[c][r]))
+				return false;
+		}
+	}
+	return fabsf(m[0][0]) > 0.001f && fabsf(m[1][1]) > 0.001f;
+}
+
+static bool isValidOriginVec(const Vec3<float>& v) {
+	return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z) &&
+		fabsf(v.x) < 3.5e7f && fabsf(v.y) < 3.5e7f && fabsf(v.z) < 3.5e7f;
+}
+
+static bool isPerspectiveProj(const glm::mat4& p) {
+	if (!isValidMatrix4(p))
+		return false;
+	return fabsf(p[2][3]) > 0.25f || fabsf(p[3][2]) > 0.25f;
+}
+
 void MCR::onRenderWorld(LevelRenderer* levelRenderer, ScreenContext* screenContext) {
 	ScreenContext* activeSc = screenContext ? screenContext : screenCtx;
 	glm::mat4 viewMat{}, projMat{};
-	if (tryCaptureCameraMatrices(activeSc, viewMat, projMat)) {
-		lastViewMatrix = viewMat;
-		lastProjMatrix = projMat;
-		hasLiveMatrices = true;
-	}
-
+	bool gotMats = tryCaptureCameraMatrices(activeSc, viewMat, projMat) && isPerspectiveProj(projMat);
 	Vec3<float> newOrigin{};
-	if (tryReadRealOrigin(levelRenderer, newOrigin)) {
-		origin = newOrigin;
+	bool gotOrig = tryReadRealOrigin(levelRenderer, newOrigin) && isValidOriginVec(newOrigin);
+
+	if (gotMats || gotOrig) {
+		std::lock_guard<std::mutex> lock(g_matrixMutex);
+		if (gotMats) {
+			lastViewMatrix = viewMat;
+			lastProjMatrix = projMat;
+			hasLiveMatrices = true;
+		}
+		if (gotOrig) {
+			origin = newOrigin;
+		}
 	}
 
 	quad3dRenderList.clear();
@@ -373,6 +403,9 @@ static bool tryReadRenderer2670(ClientInstance* ci, glm::mat4& outView, glm::mat
 }
 
 bool MCR::worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2<float>& displaySize) {
+	if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
+		return false;
+
 	Vec2<float> size = displaySize;
 	if (size.x <= 0.f || size.y <= 0.f || !std::isfinite(size.x) || !std::isfinite(size.y)) {
 		size = D2D::getWindowSize();
@@ -385,15 +418,29 @@ bool MCR::worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2
 	Vec3<float> camOrigin{};
 	bool ok = tryReadRenderer2670(Game::clientInstance, viewMat, projMat, camOrigin);
 	if (ok) {
-		ok = std::isfinite(projMat[0][0]) && fabsf(projMat[0][0]) > 0.001f &&
-			std::isfinite(projMat[1][1]) && fabsf(projMat[1][1]) > 0.001f;
+		ok = isPerspectiveProj(projMat) && isValidOriginVec(camOrigin);
 	}
 	if (!ok) {
+		std::lock_guard<std::mutex> lock(g_matrixMutex);
 		if (!hasLiveMatrices)
 			return false;
 		viewMat = lastViewMatrix;
 		projMat = lastProjMatrix;
 		camOrigin = origin;
+	}
+
+	if (!isValidOriginVec(camOrigin)) {
+		LocalPlayer* lp = Game::getLocalPlayer();
+		if (!lp)
+			return false;
+		camOrigin = lp->getEyePos();
+		if (!isValidOriginVec(camOrigin))
+			return false;
+	}
+
+	if (fabsf(projMat[2][3]) < 0.1f && fabsf(projMat[3][2]) > 0.5f) {
+		projMat = glm::transpose(projMat);
+		viewMat = glm::transpose(viewMat);
 	}
 
 	Vec3<float> rel{
@@ -433,36 +480,78 @@ bool MCR::worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2
 	return true;
 }
 
-bool MCR::worldToScreen(const Vec3<float>& pos, Vec2<float>& out) {
-	if (!Game::clientInstance || !Game::clientInstance->guiData)
+static glm::mat4 g_frameMvp = glm::mat4(1.0f);
+static Vec3<float> g_frameOrigin{};
+static Vec2<float> g_frameSize{};
+static bool g_frameValid = false;
+
+void MCR::prepareFrameCamera() {
+	g_frameValid = false;
+	Vec2<float> size = D2D::getWindowSize();
+	if (size.x <= 0.f || size.y <= 0.f || !std::isfinite(size.x) || !std::isfinite(size.y))
+		return;
+
+	glm::mat4 viewMat{};
+	glm::mat4 projMat{};
+	Vec3<float> camOrigin{};
+	bool ok = tryReadRenderer2670(Game::clientInstance, viewMat, projMat, camOrigin);
+	if (ok) {
+		ok = isPerspectiveProj(projMat) && isValidOriginVec(camOrigin);
+	}
+	if (!ok) {
+		std::lock_guard<std::mutex> lock(g_matrixMutex);
+		if (!hasLiveMatrices)
+			return;
+		viewMat = lastViewMatrix;
+		projMat = lastProjMatrix;
+		camOrigin = origin;
+	}
+
+	if (!isValidOriginVec(camOrigin)) {
+		LocalPlayer* lp = Game::getLocalPlayer();
+		if (!lp)
+			return;
+		camOrigin = lp->getEyePos();
+		if (!isValidOriginVec(camOrigin))
+			return;
+	}
+
+	if (fabsf(projMat[2][3]) < 0.1f && fabsf(projMat[3][2]) > 0.5f) {
+		projMat = glm::transpose(projMat);
+		viewMat = glm::transpose(viewMat);
+	}
+
+	g_frameMvp = projMat * viewMat;
+	g_frameOrigin = camOrigin;
+	g_frameSize = size;
+	g_frameValid = true;
+}
+
+bool MCR::projectPoint(const Vec3<float>& pos, Vec2<float>& out) {
+	if (!g_frameValid)
+		return false;
+	if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
 		return false;
 
-	if (hasLiveMatrices)
-		return worldToScreenReal(pos, out, Game::clientInstance->guiData->windowSizeScaled);
-
-	ClientHMDState* hmdState = Game::clientInstance->getHMDState();
-	if (!hmdState)
-		return false;
-	Vec2<float> screenSize = Game::clientInstance->guiData->windowSizeScaled;
-
-	Vec3<float> relativePos{
-		pos.x - origin.x,
-		pos.y - origin.y,
-		pos.z - origin.z
-	};
-
-	glm::mat4 mvpMatrix = hmdState->mLastLevelProjMatrix * hmdState->mLastLevelViewMatrix;
-	glm::vec4 clipSpacePosition = mvpMatrix * glm::vec4(relativePos.x, relativePos.y, relativePos.z, 1.0f);
-
-	if (clipSpacePosition.w <= 0.0f)
+	glm::vec4 clip = g_frameMvp * glm::vec4(pos.x - g_frameOrigin.x, pos.y - g_frameOrigin.y, pos.z - g_frameOrigin.z, 1.0f);
+	if (clip.w <= 0.05f)
 		return false;
 
-	clipSpacePosition /= clipSpacePosition.w;
+	float invW = 1.0f / clip.w;
+	float ndcX = clip.x * invW;
+	float ndcY = clip.y * invW;
+	if (!std::isfinite(ndcX) || !std::isfinite(ndcY))
+		return false;
+	if (ndcX < -1.15f || ndcX > 1.15f || ndcY < -1.15f || ndcY > 1.15f)
+		return false;
 
-	out = Vec2<float>(
-		(clipSpacePosition.x + 1.0f) * (0.5f * screenSize.x),
-		(1.0f - clipSpacePosition.y) * (0.5f * screenSize.y)
-	);
-
+	out.x = (ndcX + 1.0f) * (0.5f * g_frameSize.x);
+	out.y = (1.0f - ndcY) * (0.5f * g_frameSize.y);
 	return true;
+}
+
+bool MCR::worldToScreen(const Vec3<float>& pos, Vec2<float>& out) {
+	if (g_frameValid)
+		return projectPoint(pos, out);
+	return worldToScreenReal(pos, out, D2D::getWindowSize());
 }

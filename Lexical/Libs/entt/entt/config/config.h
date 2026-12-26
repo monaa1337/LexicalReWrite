@@ -30,11 +30,11 @@
 #endif
 
 #ifndef ENTT_SPARSE_PAGE
-#    define ENTT_SPARSE_PAGE 4096
+#    define ENTT_SPARSE_PAGE 2048 // game build uses 2048
 #endif
 
 #ifndef ENTT_PACKED_PAGE
-#    define ENTT_PACKED_PAGE 1024
+#    define ENTT_PACKED_PAGE 128 // game build uses 128
 #endif
 
 #ifdef ENTT_DISABLE_ASSERT

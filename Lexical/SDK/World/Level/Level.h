@@ -79,13 +79,13 @@ public:
 		}
 	}
 
-	std::vector<Actor*> getRuntimeActorList() {
+	const std::vector<Actor*>& getRuntimeActorListRef() {
 		static std::vector<Actor*> cached;
 		static Level* lastLevel = nullptr;
 		static ULONGLONG lastFetchMs = 0;
 
 		ULONGLONG now = GetTickCount64();
-		if (this != lastLevel || (now - lastFetchMs) >= 16) {
+		if (this != lastLevel || (now - lastFetchMs) >= 50) {
 			lastLevel = this;
 			lastFetchMs = now;
 			Actor* temp[4096];
@@ -96,6 +96,10 @@ public:
 			}
 		}
 		return cached;
+	}
+
+	std::vector<Actor*> getRuntimeActorList() {
+		return getRuntimeActorListRef();
 	}
 
 

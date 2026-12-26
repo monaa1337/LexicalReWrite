@@ -81,19 +81,18 @@ void NameTags::onD2DRender() {
 	bool hasLpPos = false;
 	hasLpPos = safeReadActorData(lp, lpEyePos, lpPos, lpName);
 	hasLpStateVec = (lp->getStateVectorComponent() != nullptr);
-	std::vector<Actor*> actors;
-	if (!safeGetRuntimeActors(lvl, actors)) return;
+	const auto& actors = lvl->getRuntimeActorListRef();
 	int validCount = 0;
 	int renderedCount = 0;
 	for (Actor* actor : actors) {
 		if (actor == nullptr) continue;
-		if (TargetUtil::isTargetValid(actor) || (actor == lp && showSelf)) {
+		if (TargetUtil::isTargetValid(actor, false, 128.f) || (actor == lp && showSelf)) {
 			validCount++;
 			Vec3<float> eyePos, actorPos;
 			std::string* namePtr = nullptr;
 			if (!safeReadActorData(actor, eyePos, actorPos, namePtr)) continue;
 			Vec2<float> pos;
-			if (safeWorldToScreen(Game::clientInstance, eyePos.add2(0.f, 0.35f, 0.f), pos)) {
+			if (MCR::projectPoint(eyePos.add2(0.f, 0.35f, 0.f), pos)) {
 				std::string name = *namePtr;
 
 				float textSize = 1.f * tagSize;
