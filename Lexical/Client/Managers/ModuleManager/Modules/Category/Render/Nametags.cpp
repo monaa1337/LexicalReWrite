@@ -71,24 +71,31 @@ static bool safeGetRuntimeActors(Level* lvl, std::vector<Actor*>& out) {
 }
 
 void NameTags::onD2DRender() {
-	const auto& entities = MCR::getFrameEntities();
-	if (entities.empty())
+	size_t count = 0;
+	const MCR::CachedEntity* entities = MCR::getFrameEntities(count);
+	if (count == 0)
 		return;
 
 	const bool hasLp = MCR::hasFrameLocal();
 	const UIColor bgCol(12, 27, 46, static_cast<int>(255 * opacity));
 	const UIColor whiteCol(255, 255, 255, 255);
 
-	static std::unordered_map<std::string, Vec2<float>> measureCache;
-	if (measureCache.size() > 256)
-		measureCache.clear();
+	struct TagMeasureSlot {
+		uint32_t hash;
+		int scaleBucket;
+		float w;
+		float h;
+	};
+	static TagMeasureSlot measureCache[128]{};
+	static std::string tmpText;
 
-	for (const MCR::CachedEntity& ent : entities) {
+	for (size_t idx = 0; idx < count; ++idx) {
+		const MCR::CachedEntity& ent = entities[idx];
 		if (!ent.isPlayer && !(ent.isLocal && showSelf))
 			continue;
 		if (ent.isLocal && !showSelf)
 			continue;
-		if (ent.name.empty())
+		if (ent.nameLen == 0)
 			continue;
 
 		Vec2<float> pos;
@@ -112,22 +119,23 @@ void NameTags::onD2DRender() {
 			textSize = tagSize * dynamicFactor;
 		}
 
+		tmpText.assign(ent.name, ent.nameLen);
 		int scaleBucket = static_cast<int>(textSize * 20.f + 0.5f);
-		std::string cacheKey;
-		cacheKey.reserve(ent.name.size() + 8);
-		cacheKey.append(ent.name);
-		cacheKey.push_back('#');
-		cacheKey.append(std::to_string(scaleBucket));
+		uint32_t slotIdx = (ent.nameHash ^ (static_cast<uint32_t>(scaleBucket) * 0x9E3779B9u)) & 127u;
+		TagMeasureSlot& slot = measureCache[slotIdx];
 
 		Vec2<float> textDim;
-		auto it = measureCache.find(cacheKey);
-		if (it != measureCache.end()) {
-			textDim = it->second;
+		if (slot.hash == ent.nameHash && slot.scaleBucket == scaleBucket && slot.h > 0.f) {
+			textDim.x = slot.w;
+			textDim.y = slot.h;
 		}
 		else {
-			textDim.x = D2D::getTextWidth(ent.name, textSize);
-			textDim.y = D2D::getTextHeight(ent.name, textSize);
-			measureCache.emplace(std::move(cacheKey), textDim);
+			textDim.x = D2D::getTextWidth(tmpText, textSize);
+			textDim.y = D2D::getTextHeight(tmpText, textSize);
+			slot.hash = ent.nameHash;
+			slot.scaleBucket = scaleBucket;
+			slot.w = textDim.x;
+			slot.h = textDim.y;
 		}
 
 		float textPadding = 1.f * textSize;
@@ -144,7 +152,7 @@ void NameTags::onD2DRender() {
 			Vec4<float> underlineRect(rectPos.x, rectPos.w - 1.f * textSize, rectPos.z, rectPos.w);
 			D2D::fillRectangle(underlineRect, whiteCol);
 		}
-		D2D::drawText(textPos, ent.name, whiteCol, textSize, true);
+		D2D::drawText(textPos, tmpText, whiteCol, textSize, true);
 	}
 }
 

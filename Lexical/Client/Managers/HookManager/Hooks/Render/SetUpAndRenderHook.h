@@ -38,6 +38,18 @@ private:
 			Game::clientInstance = renderCtx->clientInstance;
 			if (Client::isInitialized()) {
 				Client::flushChatQueue();
+				static ULONGLONG lastTickMs = 0;
+				static Timer* timerMod = ModuleManager::getModule<Timer>();
+				ULONGLONG intervalMs = 50;
+				if (timerMod && timerMod->isEnabled() && timerMod->timerValue > 0) {
+					ULONGLONG scaled = static_cast<ULONGLONG>(1000 / timerMod->timerValue);
+					intervalMs = (scaled < 5) ? 5 : (scaled > 250 ? 250 : scaled);
+				}
+				ULONGLONG now = GetTickCount64();
+				if ((now - lastTickMs) >= intervalMs) {
+					lastTickMs = now;
+					ModuleManager::onClientTick();
+				}
 			}
 		}
 

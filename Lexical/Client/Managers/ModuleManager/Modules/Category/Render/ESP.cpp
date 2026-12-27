@@ -69,11 +69,13 @@ void ESP::onD2DRender() {
 	const float maxBoxH = screenSize.y * 0.90f;
 	const UIColor fillCol(color.r, color.g, color.b, alpha);
 	const UIColor lineCol(color.r, color.g, color.b, lineAlpha);
-	const auto& entities = MCR::getFrameEntities();
+	size_t count = 0;
+	const MCR::CachedEntity* entities = MCR::getFrameEntities(count);
 
-	for (const MCR::CachedEntity& ent : entities) {
+	for (size_t idx = 0; idx < count; ++idx) {
+		const MCR::CachedEntity& ent = entities[idx];
 		if (ent.isLocal) continue;
-		if (!mobs && (!ent.isPlayer || ent.name.empty())) continue;
+		if (!mobs && (!ent.isPlayer || ent.nameLen == 0)) continue;
 		if (ent.distSq > 16384.f) continue;
 
 		const AABB& box = ent.box;

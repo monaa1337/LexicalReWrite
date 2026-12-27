@@ -28,6 +28,7 @@ namespace Addresses {
 	extern uintptr_t try_getRenderPositionComponent;
 	extern uintptr_t try_getRuntimeIDComponent;
 	extern uintptr_t Actor_calculateAttackDamage;
+	extern uintptr_t Actor_attack;
 	extern uintptr_t Actor_getNameTag;
 	extern uintptr_t Actor_getEffect;
 	extern uintptr_t Actor_hasEffect;

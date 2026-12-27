@@ -94,6 +94,7 @@ namespace Signatures {
 		inline constexpr const char* ActorRenderDispatcher_renderFunc = "48 8B C4 53 55 56 57 41 56 48 81 EC ? ? ? ? 0F 29 70 C8 48 8B F2";
 		inline constexpr const char* Actor_setInvisible = "48 89 74 24 ? 57 48 83 EC 50 48 8B 01 0F B6 F2 48 8B F9 48 8B 80 ? ? ? ? FF 15 ? ? ? ? 40 3A C6";
 		inline constexpr const char* MaterialCreator_ptr = "48 8B 05 ? ? ? ? 48 8D 55 ? 48 8D 0D ? ? ? ? 48 8B 40 ? FF 15 ? ? ? ? 48 8B F8";
+		inline constexpr const char* Actor_attack = "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 0F 29 B5 ? ? ? ? 48 C7 85 ? ? ? ? FE FF FF FF 4D 89 CD 4D 89 C6";
 	}
 
 	inline int hexNibble(char c) {

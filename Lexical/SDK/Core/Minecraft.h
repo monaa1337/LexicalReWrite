@@ -1,9 +1,13 @@
 #pragma once
+#include <cstdint>
+#include "../Offsets.hpp"
 
 class Minecraft {
-private:
-	char pad_0x0[0xD8];
 public:
-	float* minecraftTimer;			//0x00D8
-	float* minecraftRenderTimer;	//0x00E0
+	float* getSimTimer() const {
+		return *reinterpret_cast<float* const*>(reinterpret_cast<uintptr_t>(this) + Offsets::Minecraft::simTimer);
+	}
+	float* getRenderTimer() const {
+		return *reinterpret_cast<float* const*>(reinterpret_cast<uintptr_t>(this) + Offsets::Minecraft::renderTimer);
+	}
 };

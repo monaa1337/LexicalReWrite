@@ -1,5 +1,6 @@
 #include "KillAura.h"
 #include "../../../../../../SDK/Network/Packet/PlayerActionPacket.h"
+#include "../../../../../../Utils/Logger.h"
 int seleelc = 0;
 KillAura::KillAura() : Module("KillAura", "Attacks entities around you", Category::COMBAT) {
 	registerSetting(new PageSetting("Page", "Module Page", { "Target", "Attack", "Weapon" }, &seleelc));
@@ -67,9 +68,12 @@ int KillAura::getBestWeaponSlot(Actor* target) {
 static void safeAttackActor(LocalPlayer* localPlayer, Actor* target) {
 	if (!localPlayer || !target)
 		return;
-	GameMode* gm = localPlayer->gameMode;
-	if (!gm || reinterpret_cast<uintptr_t>(gm) < 0x100000000ULL)
+	GameMode* gm = localPlayer->resolveGameMode();
+	if (!gm || reinterpret_cast<uintptr_t>(gm) < 0x10000ULL)
 		return;
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+	logF("[KillAura] attack target=%p gm=%p", (void*)target, (void*)gm);
+#endif
 	__try {
 		gm->attack(target);
 		localPlayer->swing();
@@ -80,7 +84,7 @@ static void safeAttackActor(LocalPlayer* localPlayer, Actor* target) {
 
 void KillAura::Attack(Actor* target) {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	if (!localPlayer || !localPlayer->gameMode || !target)
+	if (!localPlayer || !target || !localPlayer->resolveGameMode())
 		return;
 	if (rand() % 100 < hitChance) {
 		safeAttackActor(localPlayer, target);
@@ -96,9 +100,27 @@ void KillAura::onClientTick() {
 }
 
 void KillAura::onNormalTick(LocalPlayer* localPlayer) {
-	if (!localPlayer || !localPlayer->level || !localPlayer->gameMode || !Game::clientInstance)
+	if (!localPlayer || !Game::clientInstance)
 		return;
 	Level* level = localPlayer->level;
+	GameMode* gm = localPlayer->resolveGameMode();
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+	static int diagTick = 0;
+	static size_t lastTargetCount = SIZE_MAX;
+	diagTick++;
+#endif
+	if (!level || !gm) {
+		targetList.clear();
+		shouldRot = false;
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		if (diagTick >= 60 || lastTargetCount != 0) {
+			diagTick = 0;
+			lastTargetCount = 0;
+			logF("[KillAura] lp=%p lvl=%p gm=%p actors=%zu targets=%zu oTick=%d interval=%d", (void*)localPlayer, (void*)level, (void*)gm, (size_t)0, (size_t)0, oTick, interval);
+		}
+#endif
+		return;
+	}
 	BlockSource* region = Game::clientInstance->getRegion();
 	targetList.clear();
 
@@ -125,8 +147,18 @@ void KillAura::onNormalTick(LocalPlayer* localPlayer) {
 			targetList.push_back(entity);
 	}
 
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+	if (diagTick >= 60 || targetList.size() != lastTargetCount) {
+		diagTick = 0;
+		lastTargetCount = targetList.size();
+		logF("[KillAura] lp=%p lvl=%p gm=%p actors=%zu targets=%zu oTick=%d interval=%d", (void*)localPlayer, (void*)level, (void*)gm, actors.size(), targetList.size(), oTick, interval);
+	}
+#endif
+
 	if (targetList.empty()) {
 		shouldRot = false;
+		if (oTick < INT_MAX)
+			oTick++;
 		return;
 	}
 
@@ -160,7 +192,8 @@ void KillAura::onNormalTick(LocalPlayer* localPlayer) {
 		oTick = 0;
 	}
 	else {
-		oTick++;
+		if (oTick < INT_MAX)
+			oTick++;
 	}
 	if (autoWeaponMode == 2 && localPlayer->playerInventory)
 		localPlayer->playerInventory->selectedSlot = oldSlot;

@@ -49,19 +49,21 @@ namespace MCR {
 	void drawItemDurability(ItemStack* item, Vec2<float> itemPos, float scale, float opacity, int mode);
 	void drawBox3dFilled(const AABB& aabb, const UIColor& color, const UIColor& lineColor, float scale = 1.0f);
 
-	struct CachedEntity {
-		Actor* actor = nullptr;
-		Vec3<float> pos{};
-		Vec3<float> eyePos{};
-		AABB box{};
-		float distSq = 0.f;
-		bool isPlayer = false;
-		bool isLocal = false;
-		std::string name;
+	struct alignas(64) CachedEntity {
+		Actor* actor;
+		Vec3<float> pos;
+		Vec3<float> eyePos;
+		AABB box;
+		float distSq;
+		uint32_t nameHash;
+		uint8_t nameLen;
+		uint8_t isPlayer;
+		uint8_t isLocal;
+		char name[64];
 	};
 
 	void prepareFrameCamera();
-	const std::vector<CachedEntity>& getFrameEntities();
+	const CachedEntity* getFrameEntities(size_t& outCount);
 	bool hasFrameLocal();
 	Vec3<float> getFrameLocalPos();
 	Vec3<float> getFrameLocalEye();

@@ -64,14 +64,17 @@ bool TargetUtil::isTargetValid(Actor* target, bool isMob, float rangeCheck) {
 		return false;
 
 	std::string* nameTag = safeGetNameTag(target);
+	ActorTypeComponent* actorTypeComponent = target->getActorTypeComponent();
+	bool hasKnownPlayerId = (actorTypeComponent != nullptr && actorTypeComponent->id == 319);
+
 	AntiBot* antiBot = ModuleManager::getModule<AntiBot>();
 	if (antiBot != nullptr && antiBot->isEnabled()) {
-		if (nameTag == nullptr || nameTag->length() <= 1 || nameTag->find("game selector") != std::string::npos) return false;
+		if (nameTag != nullptr && (nameTag->length() <= 1 || nameTag->find("game selector") != std::string::npos)) return false;
+		if (nameTag == nullptr && !hasKnownPlayerId) return false;
 		AABBShapeComponent* shape = target->getAABBShapeComponent();
 		if (shape != nullptr && shape->width >= 0.70f && shape->width <= 0.80f && shape->height >= 2.0f && shape->height <= 2.2f) return false;
 	}
 
-	ActorTypeComponent* actorTypeComponent = target->getActorTypeComponent();
 	if (actorTypeComponent == nullptr) {
 		if (!isMob) {
 			if (nameTag == nullptr || nameTag->empty())
@@ -85,7 +88,7 @@ bool TargetUtil::isTargetValid(Actor* target, bool isMob, float rangeCheck) {
 			if (entityId != 319)
 				return false;
 
-			if (nameTag == nullptr || nameTag->empty())
+			if (nameTag != nullptr && nameTag->empty())
 				return false;
 		}
 		else {

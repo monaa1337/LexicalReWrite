@@ -104,24 +104,72 @@ void ModuleManager::onClientTick() {
 	if (!Client::isInitialized())
 		return;
 
-	static bool lastClickGuiKeyDown = false;
+	static uint8_t prevKeyDown[256]{};
 	static ClickGUI* clickGuiMod = getModule<ClickGUI>();
+
+	DWORD fgPid = 0;
+	HWND fgWnd = GetForegroundWindow();
+	if (fgWnd != nullptr) {
+		GetWindowThreadProcessId(fgWnd, &fgPid);
+	}
+	bool gameFocused = (fgPid == GetCurrentProcessId());
+	LocalPlayer* localPlayer = Game::getLocalPlayer();
+
+	uint8_t polled[256]{};
+	uint8_t currentDown[256]{};
+
 	if (clickGuiMod != nullptr) {
-		if (Game::getLocalPlayer() == nullptr) {
+		if (localPlayer == nullptr) {
 			if (clickGuiMod->isEnabled()) {
 				clickGuiMod->setEnabled(false);
 			}
-			lastClickGuiKeyDown = false;
+			int bind = clickGuiMod->getKeybind();
+			if (bind > 0 && bind < 256) {
+				prevKeyDown[bind] = 0;
+			}
 		}
 		else {
 			int bind = clickGuiMod->getKeybind();
 			if (bind > 0 && bind < 256) {
-				bool down = (GetAsyncKeyState(bind) & 0x8000) != 0;
-				if (down && !lastClickGuiKeyDown && ClickGUI::canToggleClickGui()) {
-					clickGuiMod->toggle(); // single toggle + debounce
+				polled[bind] = 1;
+				bool down = gameFocused && ((GetAsyncKeyState(bind) & 0x8000) != 0);
+				currentDown[bind] = down ? 1 : 0;
+				bool wasDown = prevKeyDown[bind] != 0;
+				if (down && !wasDown && ClickGUI::canToggleClickGui()) {
+					clickGuiMod->toggle();
 				}
-				lastClickGuiKeyDown = down;
 			}
+		}
+	}
+
+	bool allowModuleBinds = (localPlayer != nullptr) && (clickGuiMod == nullptr || !clickGuiMod->isEnabled());
+	for (auto& mod : moduleList) {
+		if (mod == nullptr || mod == clickGuiMod)
+			continue;
+		int bind = mod->getKeybind();
+		if (bind <= 0 || bind >= 256)
+			continue;
+		if (!polled[bind]) {
+			polled[bind] = 1;
+			currentDown[bind] = (gameFocused && ((GetAsyncKeyState(bind) & 0x8000) != 0)) ? 1 : 0;
+		}
+		bool down = currentDown[bind] != 0;
+		bool wasDown = prevKeyDown[bind] != 0;
+		if (allowModuleBinds && down && !wasDown) {
+			mod->toggle();
+		}
+	}
+
+	for (int vk = 1; vk < 256; ++vk) {
+		if (polled[vk]) {
+			if (prevKeyDown[vk] != currentDown[vk]) {
+				Game::setKeyState(static_cast<uint32_t>(vk), currentDown[vk] != 0);
+			}
+			prevKeyDown[vk] = currentDown[vk];
+		}
+		else if (prevKeyDown[vk]) {
+			prevKeyDown[vk] = 0;
+			Game::setKeyState(static_cast<uint32_t>(vk), false);
 		}
 	}
 

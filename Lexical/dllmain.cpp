@@ -56,7 +56,6 @@ DWORD WINAPI initClient(LPVOID lpParameter) {
     setWindowTitle(L"Lexical Client");
 
     while (Client::isInitialized()) {
-        ModuleManager::onClientTick();
         Sleep(50);
     }
 

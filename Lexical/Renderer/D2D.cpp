@@ -279,6 +279,8 @@ void D2D::NewFrameD3D12(IDXGISwapChain3* swapChain, ID3D12Device* d3d12Device, I
 void D2D::EndFrame() {
 	if (!initD2D || !d2dDeviceContext)
 		return;
+	if (isD3D11On12 && !sourceBitmap)
+		return;
 
 	HRESULT hr = d2dDeviceContext->EndDraw();
 	if (isD3D11On12 && d3d11On12Interface && d3d11On12CurrentBuffer < d3d11On12WrappedBackBuffers.size()) {

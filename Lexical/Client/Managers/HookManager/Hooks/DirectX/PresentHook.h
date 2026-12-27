@@ -24,8 +24,13 @@ private:
 
 			currentTime = std::chrono::steady_clock::now();
 
-			if (initDeltaTime)
-				D2D::deltaTime = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime - lastTime).count() / 1000.0f;
+			if (initDeltaTime) {
+				float dt = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime - lastTime).count() / 1000.0f;
+				D2D::deltaTime = (dt > 0.0f && dt < 0.25f) ? dt : 0.016f;
+			}
+			else {
+				D2D::deltaTime = 0.016f;
+			}
 
 			lastTime = currentTime;
 			initDeltaTime = true;
@@ -88,8 +93,13 @@ private:
 			static std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
 
 			currentTime = std::chrono::steady_clock::now();
-			if (initDeltaTime)
-				D2D::deltaTime = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime - lastTime).count() / 1000.0f;
+			if (initDeltaTime) {
+				float dt = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime - lastTime).count() / 1000.0f;
+				D2D::deltaTime = (dt > 0.0f && dt < 0.25f) ? dt : 0.016f;
+			}
+			else {
+				D2D::deltaTime = 0.016f;
+			}
 			lastTime = currentTime;
 			initDeltaTime = true;
 

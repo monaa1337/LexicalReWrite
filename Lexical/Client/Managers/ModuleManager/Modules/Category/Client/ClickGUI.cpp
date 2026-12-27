@@ -155,7 +155,7 @@ void ClickGUI::onKeyUpdate(int key, bool isDown) {
 	}
 	else {
 		if (isDown) {
-			if (key < 192) {
+			if (key > 0 && key < 256) {
 				if (capturingKbSettingPtr != nullptr) {
 					if (key != VK_ESCAPE)
 						*capturingKbSettingPtr->value = key;
@@ -272,7 +272,7 @@ void ClickGUI::Render() {
 		if (guiSize.x > 0.f && guiSize.y > 0.f)
 			screenSize = guiSize;
 	}
-	float deltaTime = D2D::deltaTime;
+	float deltaTime = (D2D::deltaTime > 0.001f && D2D::deltaTime < 0.1f) ? D2D::deltaTime : 0.016f;
 
 	float textSize = 1.f;
 	float textPaddingX = 3.f * textSize;
@@ -776,8 +776,6 @@ void ClickGUI::Render() {
 		D2D::drawText(textPos, descriptionText, UIColor(255, 255, 255), 0.8f);
 
 	}
-
-	D2D::drawImage(L"C:\\Users\\LENOVO\\Downloads\\img.icons8.png", mousePos, Vec2<float>(22.f, 22.f)); // custom png cursor
 
 	isLeftClickDown = false;
 	isRightClickDown = false;

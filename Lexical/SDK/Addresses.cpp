@@ -27,6 +27,7 @@ uintptr_t Addresses::try_getMoveInputComponent = 0;
 uintptr_t Addresses::try_getRenderPositionComponent = 0;
 uintptr_t Addresses::try_getRuntimeIDComponent = 0;
 uintptr_t Addresses::Actor_calculateAttackDamage = 0;
+uintptr_t Addresses::Actor_attack = 0;
 uintptr_t Addresses::Actor_getNameTag = 0;
 uintptr_t Addresses::Actor_getEffect = 0;
 uintptr_t Addresses::Actor_hasEffect = 0;
@@ -97,6 +98,7 @@ void Addresses::init() {
 		{ "LevelRendererPlayer_getFov", Patterns::LevelRendererPlayer_getFov, ResolveMode::Direct, &LevelRendererPlayer_getFov },
 		{ "LevelRendererPlayer_renderHitSelect", Patterns::LevelRendererPlayer_renderHitSelect, ResolveMode::Direct, &LevelRendererPlayer_renderHitSelect },
 		{ "Actor_calculateAttackDamage", "", ResolveMode::Direct, &Actor_calculateAttackDamage },
+		{ "Actor_attack", Patterns::Actor_attack, ResolveMode::Direct, &Actor_attack },
 		{ "Actor_getNameTag", Patterns::Actor_getNameTag, ResolveMode::Direct, &Actor_getNameTag },
 		{ "Actor_getEffect", Patterns::Actor_getEffect, ResolveMode::Direct, &Actor_getEffect },
 		{ "Actor_hasEffect", "", ResolveMode::Direct, &Actor_hasEffect },

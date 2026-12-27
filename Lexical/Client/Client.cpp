@@ -122,29 +122,12 @@ static bool callGuiDataAddMessageRaw(GuiDataAddMsgFn fn, GuiData* gd, const char
 }
 
 void Client::flushChatQueue() {
-	if (!Game::clientInstance)
-		return;
-	GuiData* gd = Game::clientInstance->getGuiData();
-	if (!isValidGuiDataPtr(gd))
-		return;
-
 	std::queue<std::string> local;
 	{
 		std::lock_guard<std::mutex> lock(g_chatQueueMutex);
 		if (g_chatQueue.empty())
 			return;
 		std::swap(local, g_chatQueue);
-	}
-
-	GuiDataAddMsgFn fn = resolveGuiDataAddMsg();
-	while (!local.empty()) {
-		std::string msg = sanitizeUtf8Message(local.front());
-		local.pop();
-		if (msg.empty())
-			continue;
-		if (fn != nullptr) {
-			callGuiDataAddMessageRaw(fn, gd, msg.c_str(), msg.size());
-		}
 	}
 }
 

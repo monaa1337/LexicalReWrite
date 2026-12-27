@@ -78,10 +78,12 @@ void Tracer::onD2DRender() {
 		camOrigin.z + camForward.z * 0.15f
 	);
 
-	const auto& entities = MCR::getFrameEntities();
-	for (const MCR::CachedEntity& ent : entities) {
+	size_t count = 0;
+	const MCR::CachedEntity* entities = MCR::getFrameEntities(count);
+	for (size_t idx = 0; idx < count; ++idx) {
+		const MCR::CachedEntity& ent = entities[idx];
 		if (ent.isLocal) continue;
-		if (!mobs && (!ent.isPlayer || ent.name.empty())) continue;
+		if (!mobs && (!ent.isPlayer || ent.nameLen == 0)) continue;
 		if (ent.distSq > 16384.f) continue;
 
 		Vec3<float> targetWorld(

@@ -248,4 +248,10 @@ namespace Offsets {
 		inline constexpr uintptr_t d3d12Device = 0x400;
 		inline constexpr uintptr_t cmdQueue = 0xCC9268;
 	}
+
+	namespace Minecraft {
+		inline constexpr uintptr_t simTimer = 0xD8;
+		inline constexpr uintptr_t renderTimer = 0xE0;
+		inline constexpr float defaultTps = 20.0f;
+	}
 }

@@ -485,41 +485,14 @@ static Vec3<float> g_frameOrigin{};
 static Vec3<float> g_frameForward{ 0.f, 0.f, -1.f };
 static Vec2<float> g_frameSize{};
 static bool g_frameValid = false;
-static std::vector<MCR::CachedEntity> g_frameEntities;
+inline constexpr size_t MAX_FRAME_ENTITIES = 256;
+static MCR::CachedEntity g_frameEntities[MAX_FRAME_ENTITIES];
+static size_t g_frameEntityCount = 0;
 static bool g_frameLocalValid = false;
 static Vec3<float> g_frameLocalPos{};
 static Vec3<float> g_frameLocalEye{};
 
-static std::string sanitizeCachedName(const std::string& text) {
-	std::string out;
-	out.reserve(text.size());
-	bool wasValid = true;
-	for (unsigned char c : text) {
-		bool isValid = c < 128;
-		if (wasValid) {
-			if (!isValid)
-				wasValid = false;
-			else
-				out.push_back(static_cast<char>(c));
-		}
-		else {
-			wasValid = isValid;
-		}
-	}
-	return out;
-}
-
-struct RawEntitySnapshot {
-	Vec3<float> pos{};
-	Vec3<float> eyePos{};
-	AABB box{};
-	float distSq = 0.f;
-	bool isPlayer = false;
-	bool isLocal = false;
-	std::string* namePtr = nullptr;
-};
-
-static bool tryReadEntityRaw(Actor* actor, LocalPlayer* lp, const Vec3<float>& lpPos, bool hasLp, RawEntitySnapshot& out) {
+static bool tryReadEntityRaw(Actor* actor, LocalPlayer* lp, const Vec3<float>& lpPos, bool hasLp, MCR::CachedEntity& out) {
 	__try {
 		if (!actor->isAlive())
 			return false;
@@ -548,14 +521,51 @@ static bool tryReadEntityRaw(Actor* actor, LocalPlayer* lp, const Vec3<float>& l
 		float feetY = eyePos.y - 1.62f;
 		ActorTypeComponent* typeComp = actor->getActorTypeComponent();
 		bool isPlayer = (typeComp != nullptr && typeComp->id == 319);
+		bool isLocal = (actor == lp);
+		out.actor = actor;
 		out.pos = pos;
 		out.eyePos = eyePos;
 		out.box.lower = Vec3<float>(eyePos.x - halfW, feetY, eyePos.z - halfW);
 		out.box.upper = Vec3<float>(eyePos.x + halfW, feetY + height, eyePos.z + halfW);
+		out.box.size = Vec2<float>(halfW * 2.0f, height);
 		out.distSq = distSq;
-		out.isPlayer = isPlayer;
-		out.isLocal = (actor == lp);
-		out.namePtr = (isPlayer || out.isLocal) ? actor->getNameTag() : nullptr;
+		out.isPlayer = isPlayer ? 1 : 0;
+		out.isLocal = isLocal ? 1 : 0;
+		out.nameHash = 2166136261u;
+		out.nameLen = 0;
+		out.name[0] = '\0';
+		if (isPlayer || isLocal) {
+			std::string* namePtr = actor->getNameTag();
+			if (namePtr) {
+				size_t srcLen = namePtr->size();
+				if (srcLen > 0 && srcLen < 256) {
+					const char* src = namePtr->data();
+					uint32_t hash = 2166136261u;
+					uint8_t outLen = 0;
+					bool wasValid = true;
+					for (size_t i = 0; i < srcLen && outLen < 63; ++i) {
+						unsigned char c = static_cast<unsigned char>(src[i]);
+						bool isValid = c < 128;
+						if (wasValid) {
+							if (!isValid) {
+								wasValid = false;
+							}
+							else {
+								out.name[outLen++] = static_cast<char>(c);
+								hash ^= c;
+								hash *= 16777619u;
+							}
+						}
+						else {
+							wasValid = isValid;
+						}
+					}
+					out.name[outLen] = '\0';
+					out.nameLen = outLen;
+					out.nameHash = hash;
+				}
+			}
+		}
 		return true;
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {
@@ -569,25 +579,11 @@ static bool safePopulateEntity(Actor* actor, LocalPlayer* lp, const Vec3<float>&
 	uintptr_t ap = reinterpret_cast<uintptr_t>(actor);
 	if (ap < 0x100000000ULL || ap >= 0x00007FFFFFFFFFFFULL || (ap & 0x7) != 0)
 		return false;
-	RawEntitySnapshot raw;
-	if (!tryReadEntityRaw(actor, lp, lpPos, hasLp, raw))
-		return false;
-	out.actor = actor;
-	out.pos = raw.pos;
-	out.eyePos = raw.eyePos;
-	out.box = raw.box;
-	out.distSq = raw.distSq;
-	out.isPlayer = raw.isPlayer;
-	out.isLocal = raw.isLocal;
-	out.name.clear();
-	if (raw.namePtr && raw.namePtr->size() > 0 && raw.namePtr->size() < 256) {
-		out.name = sanitizeCachedName(*raw.namePtr);
-	}
-	return true;
+	return tryReadEntityRaw(actor, lp, lpPos, hasLp, out);
 }
 
 static void buildFrameEntityCache() {
-	g_frameEntities.clear();
+	g_frameEntityCount = 0;
 	g_frameLocalValid = false;
 	LocalPlayer* lp = Game::getLocalPlayer();
 	if (!lp || !lp->level)
@@ -599,17 +595,17 @@ static void buildFrameEntityCache() {
 		g_frameLocalValid = std::isfinite(g_frameLocalEye.x) && std::isfinite(g_frameLocalEye.y) && std::isfinite(g_frameLocalEye.z);
 	}
 	const auto& actors = lp->level->getRuntimeActorListRef();
-	if (g_frameEntities.capacity() < actors.size())
-		g_frameEntities.reserve(actors.size());
 	for (Actor* actor : actors) {
-		MCR::CachedEntity entry;
-		if (safePopulateEntity(actor, lp, g_frameLocalPos, g_frameLocalValid, entry)) {
-			g_frameEntities.push_back(std::move(entry));
+		if (g_frameEntityCount >= MAX_FRAME_ENTITIES)
+			break;
+		if (safePopulateEntity(actor, lp, g_frameLocalPos, g_frameLocalValid, g_frameEntities[g_frameEntityCount])) {
+			++g_frameEntityCount;
 		}
 	}
 }
 
-const std::vector<MCR::CachedEntity>& MCR::getFrameEntities() {
+const MCR::CachedEntity* MCR::getFrameEntities(size_t& outCount) {
+	outCount = g_frameEntityCount;
 	return g_frameEntities;
 }
 
