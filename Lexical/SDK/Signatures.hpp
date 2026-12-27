@@ -83,6 +83,8 @@ namespace Signatures {
 		inline constexpr const char* ComplexInventoryTransactionVTable = "48 8D 05 ? ? ? ? 48 89 01 48 83 C1 10 E8 ? ? ? ? 40 F6 C7 01 74 ? BA 68 00 00 00";
 		inline constexpr const char* bgfx_d3d12_flip = "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC ? 48 83 B9 ? ? ? ? 00";
 		inline constexpr const char* GuiData_displayClientMessage = "55 56 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 48 C7 85 ? ? ? ? FE FF FF FF 44 88 C3";
+		inline constexpr const char* GuiMessageVector_emplaceBack = "E8 ? ? ? ? 90 4C 8B B6 ? ? ? ? 48 8B 9E ? ? ? ? 48 89 D8";
+		inline constexpr const char* GuiData_addMessage = "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC B8 01 00 00 48 8D AC 24 80 00 00 00 48 C7 85 ? ? ? ? FE FF FF FF 44 89 85 ? ? ? ? 48 89 CE";
 		inline constexpr const char* Mob_getCurrentSwingDuration = "56 57 53 48 83 EC 20 89 D3 48 89 CE BA 03 00 00 00";
 		inline constexpr const char* GetCameraComponent_distanceCall = "48 85 C0 74 06 F3 44 0F";
 		inline constexpr const char* ActorLerpMotion_networkSender = "48 8D 57 38 48 8B CE 48";

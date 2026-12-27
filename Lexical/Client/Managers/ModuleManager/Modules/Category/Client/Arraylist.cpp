@@ -15,7 +15,7 @@ Arraylist::Arraylist() : Module("Arraylist", "Display module enabled", Category:
 }
 
 bool Arraylist::sortByLength(Module* lhs, Module* rhs) {
-    float textSize = 0.7;
+    double textSize = 0.7;
     float textWidth1 = D2D::getTextWidth(lhs->getModuleName(), textSize);
     float textWidth2 = D2D::getTextWidth(rhs->getModuleName(), textSize);
     static Arraylist* arralistMod = ModuleManager::getModule<Arraylist>();

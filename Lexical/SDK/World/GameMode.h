@@ -40,14 +40,22 @@ public:
     virtual __int64 registerUpsellScreenCallback(std::function<void> a3); // 18
 public:
 	bool baseUseItem(ItemStack* item) {
+		if (!item)
+			return false;
 		using func_t = bool(__thiscall*)(GameMode*, ItemStack*);
-		static func_t Func = reinterpret_cast<func_t>(Addresses::GameMode_baseUseItem);
-		return Func(this, item);
+		func_t Func = reinterpret_cast<func_t>(Addresses::GameMode_baseUseItem);
+		if (Func)
+			return Func(this, item);
+		return useItem(*item) != 0;
 	}
 
 	float getDestroyRate(Block* block) {
+		if (!block)
+			return 0.f;
 		using func_t = float(__thiscall*)(GameMode*, Block*);
-		static func_t Func = reinterpret_cast<func_t>(Addresses::GameMode_getDestroyRate);
+		func_t Func = reinterpret_cast<func_t>(Addresses::GameMode_getDestroyRate);
+		if (!Func)
+			return 1.f;
 		return Func(this, block);
 	}
 };

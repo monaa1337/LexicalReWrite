@@ -35,8 +35,13 @@ void KillAura::onEnable() {
 }
 
 bool KillAura::sortByDist(Actor* a1, Actor* a2) {
-	Vec3<float> lpPos = Game::getLocalPlayer()->getPos();
-	return a1->getPos().dist(lpPos) < a2->getPos().dist(lpPos);
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp || !a1 || !a2)
+		return false;
+	Vec3<float> lpPos = lp->getPos();
+	Vec3<float> d1 = a1->getPos().sub(lpPos);
+	Vec3<float> d2 = a2->getPos().sub(lpPos);
+	return (d1.x * d1.x + d1.y * d1.y + d1.z * d1.z) < (d2.x * d2.x + d2.y * d2.y + d2.z * d2.z);
 }
 
 int KillAura::getBestWeaponSlot(Actor* target) {
@@ -59,14 +64,27 @@ int KillAura::getBestWeaponSlot(Actor* target) {
 	return bestSlot;
 }
 
+static void safeAttackActor(LocalPlayer* localPlayer, Actor* target) {
+	if (!localPlayer || !target)
+		return;
+	GameMode* gm = localPlayer->gameMode;
+	if (!gm || reinterpret_cast<uintptr_t>(gm) < 0x100000000ULL)
+		return;
+	__try {
+		gm->attack(target);
+		localPlayer->swing();
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+	}
+}
+
 void KillAura::Attack(Actor* target) {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
 	if (!localPlayer || !localPlayer->gameMode || !target)
 		return;
 	if (rand() % 100 < hitChance) {
-		localPlayer->gameMode->attack(target);
+		safeAttackActor(localPlayer, target);
 	}
-	localPlayer->swing();
 }
 
 void KillAura::onClientTick() {
@@ -99,7 +117,11 @@ void KillAura::onNormalTick(LocalPlayer* localPlayer) {
 				checkRange = wallRange;
 			}
 		}
-		if (WorldUtil::distanceToEntity(lpPos, entity) <= checkRange)
+		Vec3<float> ePos = entity->getPos();
+		float dx = ePos.x - lpPos.x;
+		float dy = ePos.y - lpPos.y;
+		float dz = ePos.z - lpPos.z;
+		if ((dx * dx + dy * dy + dz * dz) <= (checkRange * checkRange))
 			targetList.push_back(entity);
 	}
 
@@ -108,7 +130,11 @@ void KillAura::onNormalTick(LocalPlayer* localPlayer) {
 		return;
 	}
 
-	std::sort(targetList.begin(), targetList.end(), KillAura::sortByDist);
+	std::sort(targetList.begin(), targetList.end(), [&lpPos](Actor* a1, Actor* a2) {
+		Vec3<float> d1 = a1->getPos().sub(lpPos);
+		Vec3<float> d2 = a2->getPos().sub(lpPos);
+		return (d1.x * d1.x + d1.y * d1.y + d1.z * d1.z) < (d2.x * d2.x + d2.y * d2.y + d2.z * d2.z);
+	});
 
 	int oldSlot = localPlayer->playerInventory ? localPlayer->playerInventory->selectedSlot : 0;
 	if (autoWeaponMode != 0 && localPlayer->playerInventory)
@@ -162,9 +188,10 @@ void KillAura::onUpdateRotation(LocalPlayer* localPlayer) {
 }
 
 void KillAura::onSendPacket(Packet* packet) {
-	if (!shouldRot || rotMode == 0 || packet->getId() != PacketID::PlayerAuthInput) return;
+	if (!shouldRot || rotMode == 0 || !packet || packet->getId() != PacketID::PlayerAuthInput) return;
 
 	PlayerAuthInputPacket* paip = static_cast<PlayerAuthInputPacket*>(packet);
+	paip->rotation.x = rotationAngle.x;
 	paip->rotation.y = rotationAngle.y;
-	paip->headYaw = rotationAngle.x;
+	paip->headYaw = rotationAngle.y;
 }

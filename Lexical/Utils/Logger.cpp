@@ -5,6 +5,8 @@
 #include <fstream>
 
 void Logger::init() {
+	SetConsoleOutputCP(CP_UTF8);
+	SetConsoleCP(CP_UTF8);
 	logPath = FileUtil::getClientPath() + "Logs.txt";
 
 	if (FileUtil::doesFilePathExist(logPath))

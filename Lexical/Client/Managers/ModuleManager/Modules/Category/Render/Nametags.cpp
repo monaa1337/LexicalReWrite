@@ -71,85 +71,81 @@ static bool safeGetRuntimeActors(Level* lvl, std::vector<Actor*>& out) {
 }
 
 void NameTags::onD2DRender() {
-	LocalPlayer* lp = Game::getLocalPlayer();
-	if (lp == nullptr || Game::clientInstance == nullptr) return;
-	Level* lvl = lp->getlevel();
-	if (lvl == nullptr) return;
-	Vec3<float> lpEyePos, lpPos;
-	std::string* lpName = nullptr;
-	bool hasLpStateVec = false;
-	bool hasLpPos = false;
-	hasLpPos = safeReadActorData(lp, lpEyePos, lpPos, lpName);
-	hasLpStateVec = (lp->getStateVectorComponent() != nullptr);
-	const auto& actors = lvl->getRuntimeActorListRef();
-	int validCount = 0;
-	int renderedCount = 0;
-	for (Actor* actor : actors) {
-		if (actor == nullptr) continue;
-		if (TargetUtil::isTargetValid(actor, false, 128.f) || (actor == lp && showSelf)) {
-			validCount++;
-			Vec3<float> eyePos, actorPos;
-			std::string* namePtr = nullptr;
-			if (!safeReadActorData(actor, eyePos, actorPos, namePtr)) continue;
-			Vec2<float> pos;
-			if (MCR::projectPoint(eyePos.add2(0.f, 0.35f, 0.f), pos)) {
-				std::string name = *namePtr;
+	const auto& entities = MCR::getFrameEntities();
+	if (entities.empty())
+		return;
 
-				float textSize = 1.f * tagSize;
-				if (dynamicSize && hasLpPos) {
-					float distance = lpPos.dist(actorPos);
-					float dynamicFactor;
-					if (distance <= 1.f) {
-						dynamicFactor = 3.f;
-					}
-					else if (distance >= 4.f) {
-						dynamicFactor = 1.0f;
-					}
-					else {
-						dynamicFactor = 3.f - ((distance - 1.f) * (2.0f / 3.f));
-					}
-					textSize = tagSize * dynamicFactor;
-				}
+	const bool hasLp = MCR::hasFrameLocal();
+	const UIColor bgCol(12, 27, 46, static_cast<int>(255 * opacity));
+	const UIColor whiteCol(255, 255, 255, 255);
 
-				std::string sanitizedMessage = sanitizex(name);
-				if (sanitizedMessage.empty()) continue;
-				float textWidth = D2D::getTextWidth(sanitizedMessage, textSize);
-				float textHeight = D2D::getTextHeight(sanitizedMessage, textSize);
-				float textPadding = 1.f * textSize;
-				Vec2<float> textPos = Vec2<float>(pos.x - textWidth / 2.f, pos.y - textHeight / 2.f);
-				Vec4<float> rectPos = Vec4<float>(
-					textPos.x - textPadding * 3.0f,
-					textPos.y - textPadding,
-					textPos.x + textWidth + textPadding * 3.0f,
-					textPos.y + textHeight + textPadding
-				);
+	static std::unordered_map<std::string, Vec2<float>> measureCache;
+	if (measureCache.size() > 256)
+		measureCache.clear();
 
-				Vec4<float> underlineRect = Vec4<float>(
-					rectPos.x,
-					rectPos.w - 1.f * textSize,
-					rectPos.z,
-					rectPos.w
-				);
+	for (const MCR::CachedEntity& ent : entities) {
+		if (!ent.isPlayer && !(ent.isLocal && showSelf))
+			continue;
+		if (ent.isLocal && !showSelf)
+			continue;
+		if (ent.name.empty())
+			continue;
 
-				D2D::fillRectangle(rectPos, UIColor(12, 27, 46, (int)(255 * opacity)));
-				if (underline)
-					D2D::fillRectangle(underlineRect, UIColor(255, 255, 255, 255));
-				D2D::drawText(textPos, sanitizedMessage, UIColor(255, 255, 255, 255), textSize, true);
-				renderedCount++;
+		Vec2<float> pos;
+		if (!MCR::projectPoint(Vec3<float>(ent.eyePos.x, ent.eyePos.y + 0.35f, ent.eyePos.z), pos))
+			continue;
+
+		float textSize = tagSize;
+		if (dynamicSize && hasLp) {
+			float distSq = ent.distSq;
+			float dynamicFactor;
+			if (distSq <= 1.f) {
+				dynamicFactor = 3.f;
 			}
+			else if (distSq >= 16.f) {
+				dynamicFactor = 1.0f;
+			}
+			else {
+				float distance = sqrtf(distSq);
+				dynamicFactor = 3.f - ((distance - 1.f) * (2.0f / 3.f));
+			}
+			textSize = tagSize * dynamicFactor;
 		}
-	}
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-	static int dbgFrame = 0;
-	if (++dbgFrame >= 120) {
-		dbgFrame = 0;
-		if (renderedCount == 0) {
-			logF("[NameTags] hasLpStateVec=%d lpName=%d hasLiveMatrices=%d actors=%zu valid=%d rendered=%d",
-				hasLpStateVec ? 1 : 0, lpName != nullptr ? 1 : 0, MCR::hasLiveMatrices ? 1 : 0,
-				actors.size(), validCount, renderedCount);
+
+		int scaleBucket = static_cast<int>(textSize * 20.f + 0.5f);
+		std::string cacheKey;
+		cacheKey.reserve(ent.name.size() + 8);
+		cacheKey.append(ent.name);
+		cacheKey.push_back('#');
+		cacheKey.append(std::to_string(scaleBucket));
+
+		Vec2<float> textDim;
+		auto it = measureCache.find(cacheKey);
+		if (it != measureCache.end()) {
+			textDim = it->second;
 		}
+		else {
+			textDim.x = D2D::getTextWidth(ent.name, textSize);
+			textDim.y = D2D::getTextHeight(ent.name, textSize);
+			measureCache.emplace(std::move(cacheKey), textDim);
+		}
+
+		float textPadding = 1.f * textSize;
+		Vec2<float> textPos(pos.x - textDim.x * 0.5f, pos.y - textDim.y * 0.5f);
+		Vec4<float> rectPos(
+			textPos.x - textPadding * 3.0f,
+			textPos.y - textPadding,
+			textPos.x + textDim.x + textPadding * 3.0f,
+			textPos.y + textDim.y + textPadding
+		);
+
+		D2D::fillRectangle(rectPos, bgCol);
+		if (underline) {
+			Vec4<float> underlineRect(rectPos.x, rectPos.w - 1.f * textSize, rectPos.z, rectPos.w);
+			D2D::fillRectangle(underlineRect, whiteCol);
+		}
+		D2D::drawText(textPos, ent.name, whiteCol, textSize, true);
 	}
-#endif
 }
 
 int waitForInit = 0;

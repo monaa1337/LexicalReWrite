@@ -23,11 +23,44 @@ namespace EnttLookup {
 	inline constexpr uint32_t HASH_STATE_VECTOR = Offsets::Entt::HashStateVector;
 
 	inline bool isValidPtr(uintptr_t p) {
-		return p >= 0x10000 && p < 0x00007FFFFFFFFFFF && (p & 0x7) == 0;
+		return p >= 0x100000000ULL && p < 0x00007FFFFFFFFFFFULL && (p & 0x7) == 0;
+	}
+
+	inline bool isReadableRange(uintptr_t addr, size_t size) {
+		if (!isValidPtr(addr) || size == 0)
+			return false;
+		struct PageCacheEntry {
+			uintptr_t page = 0;
+			ULONGLONG tick = 0;
+			bool valid = false;
+		};
+		static thread_local PageCacheEntry cache[32]{};
+		uintptr_t firstPage = addr >> 12;
+		uintptr_t lastPage = (addr + size - 1) >> 12;
+		ULONGLONG now = GetTickCount64();
+		for (uintptr_t p = firstPage; p <= lastPage; ++p) {
+			PageCacheEntry& slot = cache[p & 31u];
+			if (slot.page == p && (now - slot.tick) < 100) {
+				if (!slot.valid)
+					return false;
+				continue;
+			}
+			MEMORY_BASIC_INFORMATION mbi{};
+			bool ok = false;
+			if (VirtualQuery(reinterpret_cast<const void*>(p << 12), &mbi, sizeof(mbi)) != 0) {
+				ok = mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD));
+			}
+			slot.page = p;
+			slot.tick = now;
+			slot.valid = ok;
+			if (!ok)
+				return false;
+		}
+		return true;
 	}
 
 	inline uintptr_t findStorageByHash(uintptr_t registry, uint32_t hash) {
-		if (!isValidPtr(registry))
+		if (!isReadableRange(registry, Offsets::Entt::registryPackedEnd))
 			return 0;
 		__try {
 			uintptr_t buckets = *reinterpret_cast<uintptr_t*>(registry + Offsets::Entt::registryBuckets);
@@ -59,16 +92,16 @@ namespace EnttLookup {
 	}
 
 	inline void* getComponentPtrRaw(const void* actor, uint32_t hash, size_t elemSize) {
-		if (!actor || !isValidPtr(reinterpret_cast<uintptr_t>(actor)))
+		if (!actor || !isReadableRange(reinterpret_cast<uintptr_t>(actor), Offsets::Actor::entityId + sizeof(uint32_t)))
 			return nullptr;
 		__try {
 			uintptr_t base = reinterpret_cast<uintptr_t>(actor);
-			uintptr_t registry = *reinterpret_cast<uintptr_t*>(base + 0x10);
-			uint32_t entity = *reinterpret_cast<uint32_t*>(base + 0x18);
+			uintptr_t registry = *reinterpret_cast<uintptr_t*>(base + Offsets::Actor::registry);
+			uint32_t entity = *reinterpret_cast<uint32_t*>(base + Offsets::Actor::entityId);
 			if (!isValidPtr(registry) || entity == 0xFFFFFFFFu)
 				return nullptr;
 			uintptr_t storage = findStorageByHash(registry, hash);
-			if (!storage)
+			if (!storage || !isReadableRange(storage, Offsets::Entt::storagePayloadEnd))
 				return nullptr;
 			uintptr_t sparseBegin = *reinterpret_cast<uintptr_t*>(storage + Offsets::Entt::storageSparseBegin);
 			uintptr_t sparseEnd = *reinterpret_cast<uintptr_t*>(storage + Offsets::Entt::storageSparseEnd);
@@ -115,16 +148,16 @@ namespace EnttLookup {
 	}
 
 	inline bool hasFlag(const void* actor, uint32_t hash) {
-		if (!actor || !isValidPtr(reinterpret_cast<uintptr_t>(actor)))
+		if (!actor || !isReadableRange(reinterpret_cast<uintptr_t>(actor), Offsets::Actor::entityId + sizeof(uint32_t)))
 			return false;
 		__try {
 			uintptr_t base = reinterpret_cast<uintptr_t>(actor);
-			uintptr_t registry = *reinterpret_cast<uintptr_t*>(base + 0x10);
-			uint32_t entity = *reinterpret_cast<uint32_t*>(base + 0x18);
+			uintptr_t registry = *reinterpret_cast<uintptr_t*>(base + Offsets::Actor::registry);
+			uint32_t entity = *reinterpret_cast<uint32_t*>(base + Offsets::Actor::entityId);
 			if (!isValidPtr(registry) || entity == 0xFFFFFFFFu)
 				return false;
 			uintptr_t storage = findStorageByHash(registry, hash);
-			if (!storage)
+			if (!storage || !isReadableRange(storage, Offsets::Entt::storagePackedEnd))
 				return false;
 			uintptr_t sparseBegin = *reinterpret_cast<uintptr_t*>(storage + 0x08);
 			uintptr_t sparseEnd = *reinterpret_cast<uintptr_t*>(storage + 0x10);

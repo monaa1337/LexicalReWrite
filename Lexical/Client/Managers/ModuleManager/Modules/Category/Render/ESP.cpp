@@ -61,25 +61,22 @@ void ESP::onLevelRender() {
 }
 
 void ESP::onD2DRender() {
-	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	if (!localPlayer || !localPlayer->level)
-		return;
-
 	Vec2<float> screenSize = D2D::getWindowSize();
 	if (screenSize.x <= 0.f || screenSize.y <= 0.f)
 		return;
 
 	const float maxBoxW = screenSize.x * 0.65f;
 	const float maxBoxH = screenSize.y * 0.90f;
-	const auto& actors = localPlayer->level->getRuntimeActorListRef();
+	const UIColor fillCol(color.r, color.g, color.b, alpha);
+	const UIColor lineCol(color.r, color.g, color.b, lineAlpha);
+	const auto& entities = MCR::getFrameEntities();
 
-	for (Actor* entity : actors) {
-		if (!entity || entity == localPlayer) continue;
-		if (!TargetUtil::isTargetValid(entity, mobs, 128.f)) continue;
-		AABB box;
-		if (!safeReadEspBox(entity, box)) continue;
-		if (!std::isfinite(box.lower.x) || !std::isfinite(box.upper.y)) continue;
+	for (const MCR::CachedEntity& ent : entities) {
+		if (ent.isLocal) continue;
+		if (!mobs && (!ent.isPlayer || ent.name.empty())) continue;
+		if (ent.distSq > 16384.f) continue;
 
+		const AABB& box = ent.box;
 		Vec3<float> corners[8] = {
 			{ box.lower.x, box.lower.y, box.lower.z },
 			{ box.upper.x, box.lower.y, box.lower.z },
@@ -116,7 +113,7 @@ void ESP::onD2DRender() {
 		if (maxY > screenSize.y) maxY = screenSize.y;
 
 		Vec4<float> rect(minX, minY, maxX, maxY);
-		D2D::fillRectangle(rect, UIColor(color.r, color.g, color.b, alpha));
-		D2D::drawRectangle(rect, UIColor(color.r, color.g, color.b, lineAlpha), 1.5f);
+		D2D::fillRectangle(rect, fillCol);
+		D2D::drawRectangle(rect, lineCol, 1.5f);
 	}
 }

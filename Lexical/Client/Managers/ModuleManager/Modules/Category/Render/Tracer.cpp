@@ -66,32 +66,33 @@ void Tracer::onLevelRender() {
 }
 
 void Tracer::onD2DRender() {
-	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	if (!localPlayer || !localPlayer->level)
-		return;
-
 	Vec2<float> windowSize = D2D::getWindowSize();
 	if (windowSize.x <= 0.f || windowSize.y <= 0.f)
 		return;
 
-	Vec2<float> start(windowSize.x * 0.5f, windowSize.y * 0.5f);
-	Vec3<float> lpEye;
-	if (safeReadTracerEyePos(localPlayer, lpEye)) {
-		Vec2<float> lpHeadScreen;
-		if (MCR::projectPoint(lpEye.add2(0.f, 0.25f, 0.f), lpHeadScreen)) {
-			start = lpHeadScreen;
-		}
-	}
+	Vec3<float> camOrigin = MCR::getFrameOrigin();
+	Vec3<float> camForward = MCR::getFrameForward();
+	Vec3<float> startWorld(
+		camOrigin.x + camForward.x * 0.15f,
+		camOrigin.y + camForward.y * 0.15f,
+		camOrigin.z + camForward.z * 0.15f
+	);
 
-	const auto& actors = localPlayer->level->getRuntimeActorListRef();
-	for (Actor* actor : actors) {
-		if (!actor || actor == localPlayer) continue;
-		if (!TargetUtil::isTargetValid(actor, mobs, 128.f)) continue;
-		Vec3<float> eyePos;
-		if (!safeReadTracerEyePos(actor, eyePos)) continue;
-		Vec2<float> screenPos;
-		if (MCR::projectTracerTarget(eyePos.add2(0.f, 0.2f, 0.f), screenPos)) {
-			D2D::drawLine(start, screenPos, color, 1.25f);
+	const auto& entities = MCR::getFrameEntities();
+	for (const MCR::CachedEntity& ent : entities) {
+		if (ent.isLocal) continue;
+		if (!mobs && (!ent.isPlayer || ent.name.empty())) continue;
+		if (ent.distSq > 16384.f) continue;
+
+		Vec3<float> targetWorld(
+			(ent.box.lower.x + ent.box.upper.x) * 0.5f,
+			(ent.box.lower.y + ent.box.upper.y) * 0.5f,
+			(ent.box.lower.z + ent.box.upper.z) * 0.5f
+		);
+		Vec2<float> screenStart;
+		Vec2<float> screenEnd;
+		if (MCR::projectSegment3D(startWorld, targetWorld, screenStart, screenEnd)) {
+			D2D::drawLine(screenStart, screenEnd, color, 1.25f);
 		}
 	}
 }

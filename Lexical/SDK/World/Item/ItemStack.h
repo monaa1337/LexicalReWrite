@@ -28,8 +28,12 @@ public:
 	}
 
 	float getDestroySpeed(Block* block) {
+		if (!block)
+			return 1.f;
 		using func_t = float(__thiscall*)(ItemStack*, Block*);
-		static func_t Func = reinterpret_cast<func_t>(Addresses::ItemStack_getDestroySpeed);
+		func_t Func = reinterpret_cast<func_t>(Addresses::ItemStack_getDestroySpeed);
+		if (!Func)
+			return 1.f;
 		return Func(this, block);
 	}
 };

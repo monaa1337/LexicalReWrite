@@ -8,9 +8,9 @@ private:
 
     static float GameModeGetPickRangeCallback(GameMode* _this, InputMode const& currentInputMode, bool isVR) {
         static BlockReach* blockReachMod = ModuleManager::getModule<BlockReach>();
-        if (blockReachMod->isEnabled())
+        if (blockReachMod && blockReachMod->isEnabled())
             return blockReachMod->blockReach;
-        return oFunc(_this, currentInputMode, isVR);
+        return oFunc ? oFunc(_this, currentInputMode, isVR) : 0.f;
     }
 
 public:

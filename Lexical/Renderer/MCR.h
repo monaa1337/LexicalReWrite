@@ -49,7 +49,25 @@ namespace MCR {
 	void drawItemDurability(ItemStack* item, Vec2<float> itemPos, float scale, float opacity, int mode);
 	void drawBox3dFilled(const AABB& aabb, const UIColor& color, const UIColor& lineColor, float scale = 1.0f);
 
+	struct CachedEntity {
+		Actor* actor = nullptr;
+		Vec3<float> pos{};
+		Vec3<float> eyePos{};
+		AABB box{};
+		float distSq = 0.f;
+		bool isPlayer = false;
+		bool isLocal = false;
+		std::string name;
+	};
+
 	void prepareFrameCamera();
+	const std::vector<CachedEntity>& getFrameEntities();
+	bool hasFrameLocal();
+	Vec3<float> getFrameLocalPos();
+	Vec3<float> getFrameLocalEye();
+	Vec3<float> getFrameOrigin();
+	Vec3<float> getFrameForward();
+	bool projectSegment3D(const Vec3<float>& worldStart, const Vec3<float>& worldEnd, Vec2<float>& outStart, Vec2<float>& outEnd);
 	bool projectPoint(const Vec3<float>& pos, Vec2<float>& out);
 	bool projectTracerTarget(const Vec3<float>& pos, Vec2<float>& out);
 	bool worldToScreen(const Vec3<float>& pos, Vec2<float>& out);

@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "../Client/Client.h"
 
 ClientInstance* Game::clientInstance = nullptr;
 void* Game::keyMapPtr = nullptr;
@@ -59,6 +60,5 @@ void Game::DisplayClientMessage(const char* fmt, ...) {
 	vsprintf_s(message, 300, fmt, arg);
 	va_end(arg);
 
-	std::string messageStr(message);
-	localPlayer->displayClientMessage(messageStr);
+	Client::DisplayClientMessage("%s", message);
 }

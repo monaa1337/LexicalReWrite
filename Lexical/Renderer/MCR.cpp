@@ -482,11 +482,152 @@ bool MCR::worldToScreenReal(const Vec3<float>& pos, Vec2<float>& out, const Vec2
 
 static glm::mat4 g_frameMvp = glm::mat4(1.0f);
 static Vec3<float> g_frameOrigin{};
+static Vec3<float> g_frameForward{ 0.f, 0.f, -1.f };
 static Vec2<float> g_frameSize{};
 static bool g_frameValid = false;
+static std::vector<MCR::CachedEntity> g_frameEntities;
+static bool g_frameLocalValid = false;
+static Vec3<float> g_frameLocalPos{};
+static Vec3<float> g_frameLocalEye{};
+
+static std::string sanitizeCachedName(const std::string& text) {
+	std::string out;
+	out.reserve(text.size());
+	bool wasValid = true;
+	for (unsigned char c : text) {
+		bool isValid = c < 128;
+		if (wasValid) {
+			if (!isValid)
+				wasValid = false;
+			else
+				out.push_back(static_cast<char>(c));
+		}
+		else {
+			wasValid = isValid;
+		}
+	}
+	return out;
+}
+
+struct RawEntitySnapshot {
+	Vec3<float> pos{};
+	Vec3<float> eyePos{};
+	AABB box{};
+	float distSq = 0.f;
+	bool isPlayer = false;
+	bool isLocal = false;
+	std::string* namePtr = nullptr;
+};
+
+static bool tryReadEntityRaw(Actor* actor, LocalPlayer* lp, const Vec3<float>& lpPos, bool hasLp, RawEntitySnapshot& out) {
+	__try {
+		if (!actor->isAlive())
+			return false;
+		StateVectorComponent* sv = actor->getStateVectorComponent();
+		if (!sv)
+			return false;
+		Vec3<float> pos = sv->pos;
+		if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
+			return false;
+		float dx = pos.x - lpPos.x;
+		float dy = pos.y - lpPos.y;
+		float dz = pos.z - lpPos.z;
+		float distSq = hasLp ? (dx * dx + dy * dy + dz * dz) : 0.f;
+		if (hasLp && distSq > 16384.f)
+			return false;
+		Vec3<float> eyePos = actor->getEyePos();
+		if (!std::isfinite(eyePos.x) || !std::isfinite(eyePos.y) || !std::isfinite(eyePos.z))
+			return false;
+		float halfW = 0.32f;
+		float height = 1.82f;
+		AABBShapeComponent* shape = actor->getAABBShapeComponent();
+		if (shape && std::isfinite(shape->width) && shape->width > 0.1f && shape->width < 4.0f)
+			halfW = shape->width * 0.5f;
+		if (shape && std::isfinite(shape->height) && shape->height > 0.2f && shape->height < 5.0f)
+			height = shape->height;
+		float feetY = eyePos.y - 1.62f;
+		ActorTypeComponent* typeComp = actor->getActorTypeComponent();
+		bool isPlayer = (typeComp != nullptr && typeComp->id == 319);
+		out.pos = pos;
+		out.eyePos = eyePos;
+		out.box.lower = Vec3<float>(eyePos.x - halfW, feetY, eyePos.z - halfW);
+		out.box.upper = Vec3<float>(eyePos.x + halfW, feetY + height, eyePos.z + halfW);
+		out.distSq = distSq;
+		out.isPlayer = isPlayer;
+		out.isLocal = (actor == lp);
+		out.namePtr = (isPlayer || out.isLocal) ? actor->getNameTag() : nullptr;
+		return true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+static bool safePopulateEntity(Actor* actor, LocalPlayer* lp, const Vec3<float>& lpPos, bool hasLp, MCR::CachedEntity& out) {
+	if (!actor)
+		return false;
+	uintptr_t ap = reinterpret_cast<uintptr_t>(actor);
+	if (ap < 0x100000000ULL || ap >= 0x00007FFFFFFFFFFFULL || (ap & 0x7) != 0)
+		return false;
+	RawEntitySnapshot raw;
+	if (!tryReadEntityRaw(actor, lp, lpPos, hasLp, raw))
+		return false;
+	out.actor = actor;
+	out.pos = raw.pos;
+	out.eyePos = raw.eyePos;
+	out.box = raw.box;
+	out.distSq = raw.distSq;
+	out.isPlayer = raw.isPlayer;
+	out.isLocal = raw.isLocal;
+	out.name.clear();
+	if (raw.namePtr && raw.namePtr->size() > 0 && raw.namePtr->size() < 256) {
+		out.name = sanitizeCachedName(*raw.namePtr);
+	}
+	return true;
+}
+
+static void buildFrameEntityCache() {
+	g_frameEntities.clear();
+	g_frameLocalValid = false;
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp || !lp->level)
+		return;
+	StateVectorComponent* lpSv = lp->getStateVectorComponent();
+	if (lpSv && std::isfinite(lpSv->pos.x) && std::isfinite(lpSv->pos.y) && std::isfinite(lpSv->pos.z)) {
+		g_frameLocalPos = lpSv->pos;
+		g_frameLocalEye = lp->getEyePos();
+		g_frameLocalValid = std::isfinite(g_frameLocalEye.x) && std::isfinite(g_frameLocalEye.y) && std::isfinite(g_frameLocalEye.z);
+	}
+	const auto& actors = lp->level->getRuntimeActorListRef();
+	if (g_frameEntities.capacity() < actors.size())
+		g_frameEntities.reserve(actors.size());
+	for (Actor* actor : actors) {
+		MCR::CachedEntity entry;
+		if (safePopulateEntity(actor, lp, g_frameLocalPos, g_frameLocalValid, entry)) {
+			g_frameEntities.push_back(std::move(entry));
+		}
+	}
+}
+
+const std::vector<MCR::CachedEntity>& MCR::getFrameEntities() {
+	return g_frameEntities;
+}
+
+bool MCR::hasFrameLocal() {
+	return g_frameLocalValid;
+}
+
+Vec3<float> MCR::getFrameLocalPos() {
+	return g_frameLocalPos;
+}
+
+Vec3<float> MCR::getFrameLocalEye() {
+	return g_frameLocalEye;
+}
 
 void MCR::prepareFrameCamera() {
 	g_frameValid = false;
+	buildFrameEntityCache();
 	Vec2<float> size = D2D::getWindowSize();
 	if (size.x <= 0.f || size.y <= 0.f || !std::isfinite(size.x) || !std::isfinite(size.y))
 		return;
@@ -523,8 +664,119 @@ void MCR::prepareFrameCamera() {
 
 	g_frameMvp = projMat * viewMat;
 	g_frameOrigin = camOrigin;
+	glm::vec3 fwd(-viewMat[0][2], -viewMat[1][2], -viewMat[2][2]);
+	float fwdLen = sqrtf(fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z);
+	if (fwdLen > 0.0001f && std::isfinite(fwdLen)) {
+		g_frameForward = Vec3<float>(fwd.x / fwdLen, fwd.y / fwdLen, fwd.z / fwdLen);
+	}
+	else {
+		g_frameForward = Vec3<float>(0.f, 0.f, -1.f);
+	}
 	g_frameSize = size;
 	g_frameValid = true;
+}
+
+Vec3<float> MCR::getFrameOrigin() {
+	return g_frameOrigin;
+}
+
+Vec3<float> MCR::getFrameForward() {
+	return g_frameForward;
+}
+
+static bool clipNdcSegment(float& x0, float& y0, float& x1, float& y1) {
+	float dx = x1 - x0;
+	float dy = y1 - y0;
+	float t0 = 0.0f;
+	float t1 = 1.0f;
+	auto clipTest = [&](float p, float q) -> bool {
+		if (fabsf(p) < 1e-6f)
+			return q >= 0.0f;
+		float r = q / p;
+		if (p < 0.0f) {
+			if (r > t1) return false;
+			if (r > t0) t0 = r;
+		}
+		else {
+			if (r < t0) return false;
+			if (r < t1) t1 = r;
+		}
+		return true;
+	};
+	if (!clipTest(-dx, x0 + 1.0f)) return false;
+	if (!clipTest(dx, 1.0f - x0)) return false;
+	if (!clipTest(-dy, y0 + 1.0f)) return false;
+	if (!clipTest(dy, 1.0f - y0)) return false;
+	float nx0 = x0 + t0 * dx;
+	float ny0 = y0 + t0 * dy;
+	float nx1 = x0 + t1 * dx;
+	float ny1 = y0 + t1 * dy;
+	x0 = nx0;
+	y0 = ny0;
+	x1 = nx1;
+	y1 = ny1;
+	return true;
+}
+
+bool MCR::projectSegment3D(const Vec3<float>& worldStart, const Vec3<float>& worldEnd, Vec2<float>& outStart, Vec2<float>& outEnd) {
+	if (!g_frameValid)
+		return false;
+	if (!std::isfinite(worldStart.x) || !std::isfinite(worldStart.y) || !std::isfinite(worldStart.z))
+		return false;
+	if (!std::isfinite(worldEnd.x) || !std::isfinite(worldEnd.y) || !std::isfinite(worldEnd.z))
+		return false;
+
+	glm::vec4 c0 = g_frameMvp * glm::vec4(
+		worldStart.x - g_frameOrigin.x,
+		worldStart.y - g_frameOrigin.y,
+		worldStart.z - g_frameOrigin.z,
+		1.0f
+	);
+	glm::vec4 c1 = g_frameMvp * glm::vec4(
+		worldEnd.x - g_frameOrigin.x,
+		worldEnd.y - g_frameOrigin.y,
+		worldEnd.z - g_frameOrigin.z,
+		1.0f
+	);
+
+	constexpr float nearPlane = 0.05f;
+	if (c0.w < nearPlane && c1.w < nearPlane)
+		return false;
+
+	if (c0.w < nearPlane) {
+		float denom = c1.w - c0.w;
+		if (fabsf(denom) < 1e-6f)
+			return false;
+		float t = (nearPlane - c0.w) / denom;
+		c0 = c0 + (c1 - c0) * t;
+		c0.w = nearPlane;
+	}
+	else if (c1.w < nearPlane) {
+		float denom = c0.w - c1.w;
+		if (fabsf(denom) < 1e-6f)
+			return false;
+		float t = (nearPlane - c1.w) / denom;
+		c1 = c1 + (c0 - c1) * t;
+		c1.w = nearPlane;
+	}
+
+	float x0 = c0.x / c0.w;
+	float y0 = c0.y / c0.w;
+	float x1 = c1.x / c1.w;
+	float y1 = c1.y / c1.w;
+	if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1))
+		return false;
+
+	if (!clipNdcSegment(x0, y0, x1, y1))
+		return false;
+
+	float halfW = 0.5f * g_frameSize.x;
+	float halfH = 0.5f * g_frameSize.y;
+	outStart.x = (x0 + 1.0f) * halfW;
+	outStart.y = (1.0f - y0) * halfH;
+	outEnd.x = (x1 + 1.0f) * halfW;
+	outEnd.y = (1.0f - y1) * halfH;
+	return true;
 }
 
 bool MCR::projectPoint(const Vec3<float>& pos, Vec2<float>& out) {
@@ -589,17 +841,22 @@ bool MCR::projectTracerTarget(const Vec3<float>& pos, Vec2<float>& out) {
 		}
 	}
 
-	float dx = -clip.x;
-	float dy = clip.y;
+	float dx = clip.x;
+	float dy = -clip.y;
 	if (!std::isfinite(dx) || !std::isfinite(dy))
 		return false;
+	if (dy < 0.0f)
+		dy = -dy;
 	if (fabsf(dx) < 0.0001f && fabsf(dy) < 0.0001f) {
 		out.x = halfW;
 		out.y = g_frameSize.y - 2.f;
 		return true;
 	}
+	float minDy = (halfH - 2.f) * 0.25f;
+	if (dy < minDy)
+		dy = minDy;
 	float sx = (fabsf(dx) > 0.0001f) ? (halfW - 2.f) / fabsf(dx) : FLT_MAX;
-	float sy = (fabsf(dy) > 0.0001f) ? (halfH - 2.f) / fabsf(dy) : FLT_MAX;
+	float sy = (halfH - 2.f) / fabsf(dy);
 	float scale = (sx < sy) ? sx : sy;
 	out.x = halfW + dx * scale;
 	out.y = halfH + dy * scale;

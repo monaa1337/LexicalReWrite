@@ -32,6 +32,7 @@ namespace Offsets {
 		inline constexpr uintptr_t windowSizeScaled = 0x40;
 		inline constexpr uintptr_t guiScale1 = 0x48;
 		inline constexpr uintptr_t guiScale2 = 0x50;
+		inline constexpr uintptr_t messageVector = 0x178;
 	}
 
 	namespace Level {

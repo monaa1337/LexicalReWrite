@@ -53,6 +53,11 @@ void HookManager::init() {
 		RequestHook<MobSwingDurationHook>(Signatures::Patterns::Mob_getCurrentSwingDuration);
 	}
 
+	if (Addresses::GameModeVTable != 0) {
+		uintptr_t** GameModeVTable = (uintptr_t**)Addresses::GameModeVTable;
+		RequestHook<GetPickRangeHook>(GameModeVTable, Offsets::GameMode::vtGetPickRange);
+	}
+
 	if (Addresses::bgfx_d3d12_flip != 0) {
 		// 1.26.70.3: bgfx on D3D12 (no dummy device needed)
 		RequestHook<BgfxFlipHook>(Addresses::bgfx_d3d12_flip);

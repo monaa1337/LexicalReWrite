@@ -8,11 +8,11 @@ private:
 
 	static void ActorSwingCallback(Actor* _this) {
 		static NoSwing* noSwingMod = ModuleManager::getModule<NoSwing>();
-		if (noSwingMod->isEnabled() && _this == Game::getLocalPlayer()) {
+		if (noSwingMod && noSwingMod->isEnabled() && _this == Game::getLocalPlayer()) {
 			return;
 		}
-
-		oFunc(_this);
+		if (oFunc)
+			oFunc(_this);
 	}
 public:
 	ActorSwingHook() {
