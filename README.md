@@ -1,6 +1,6 @@
 # LexicalReWrite
-# Version?
-only working with MCBE Version latest
+# what is the goal
+updating the lexical source to current versions
 
 # Flex
 ![clickgui](Assets/resim.png)
