@@ -8,12 +8,12 @@ private:
     static inline func_t oFunc;
 
     static float GameModeGetPickRangeCallback(GameMode* _this, InputMode const& currentInputMode, bool isVR) {
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-        static unsigned long long callCount = 0;
-        if ((++callCount % 120) == 1) {
-            logF("[GetPickRangeHook] calls=%llu", callCount);
+        if (_this != nullptr && EnttLookup::isReadableRange(reinterpret_cast<uintptr_t>(_this), 0x18)) {
+            LocalPlayer* lp = Game::getLocalPlayer();
+            if (lp != nullptr && _this->player == lp) {
+                Game::liveGameMode = _this;
+            }
         }
-#endif
         static BlockReach* blockReachMod = ModuleManager::getModule<BlockReach>();
         if (blockReachMod && blockReachMod->isEnabled())
             return blockReachMod->blockReach;

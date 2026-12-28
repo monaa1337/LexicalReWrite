@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <string_view>
 #include <vector>
 #include "Offsets.hpp"
@@ -85,6 +86,7 @@ namespace Signatures {
 		inline constexpr const char* GuiData_displayClientMessage = "55 56 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 48 C7 85 ? ? ? ? FE FF FF FF 44 88 C3";
 		inline constexpr const char* GuiMessageVector_emplaceBack = "E8 ? ? ? ? 90 4C 8B B6 ? ? ? ? 48 8B 9E ? ? ? ? 48 89 D8";
 		inline constexpr const char* GuiData_addMessage = "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC B8 01 00 00 48 8D AC 24 80 00 00 00 48 C7 85 ? ? ? ? FE FF FF FF 44 89 85 ? ? ? ? 48 89 CE";
+		inline constexpr const char* GuiData_displayChatMessage = "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC E8 01 00 00 48 8D AC 24 80 00 00 00 48 C7 85 60 01 00 00 FE FF FF FF 44 89 CF 4C 89 C3 49 89 D6 48";
 		inline constexpr const char* Mob_getCurrentSwingDuration = "56 57 53 48 83 EC 20 89 D3 48 89 CE BA 03 00 00 00";
 		inline constexpr const char* GetCameraComponent_distanceCall = "48 85 C0 74 06 F3 44 0F";
 		inline constexpr const char* ActorLerpMotion_networkSender = "48 8D 57 38 48 8B CE 48";
@@ -131,16 +133,21 @@ namespace Signatures {
 		return out;
 	}
 
-	inline uintptr_t scanModule(const uint8_t* base, size_t size, const std::vector<PatternByte>& bytes) {
-		if (!base || bytes.empty() || bytes.size() > size)
-			return 0;
-		const size_t patLen = bytes.size();
-		size_t firstFixed = 0;
-		while (firstFixed < patLen && bytes[firstFixed].wildcard)
-			++firstFixed;
-		if (firstFixed == patLen)
-			return reinterpret_cast<uintptr_t>(base);
-		const uint8_t anchor = bytes[firstFixed].value;
+	struct ScanRegion {
+		const uint8_t* start;
+		size_t size;
+	};
+
+	inline const std::vector<ScanRegion>& getReadableRegions(const uint8_t* base, size_t size) {
+		static const uint8_t* cachedBase = nullptr;
+		static size_t cachedSize = 0;
+		static std::vector<ScanRegion> regions;
+		if (cachedBase == base && cachedSize == size && !regions.empty())
+			return regions;
+		regions.clear();
+		regions.reserve(16);
+		cachedBase = base;
+		cachedSize = size;
 		const uint8_t* cursor = base;
 		const uint8_t* limit = base + size;
 		while (cursor < limit) {
@@ -154,23 +161,47 @@ namespace Signatures {
 			const bool readable = mbi.State == MEM_COMMIT &&
 				(mbi.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY | PAGE_READONLY | PAGE_READWRITE)) &&
 				!(mbi.Protect & PAGE_GUARD);
-			if (readable && static_cast<size_t>(regionEnd - regionStart) >= patLen) {
-				const size_t end = static_cast<size_t>(regionEnd - regionStart) - patLen;
-				for (size_t i = 0; i <= end; ++i) {
-					if (regionStart[i + firstFixed] != anchor)
-						continue;
-					bool matched = true;
-					for (size_t j = 0; j < patLen; ++j) {
-						if (!bytes[j].wildcard && regionStart[i + j] != bytes[j].value) {
-							matched = false;
-							break;
-						}
-					}
-					if (matched)
-						return reinterpret_cast<uintptr_t>(regionStart + i);
-				}
-			}
+			if (readable && regionEnd > regionStart)
+				regions.push_back({ regionStart, static_cast<size_t>(regionEnd - regionStart) });
 			cursor = regionEnd;
+		}
+		return regions;
+	}
+
+	inline uintptr_t scanModule(const uint8_t* base, size_t size, const std::vector<PatternByte>& bytes) {
+		if (!base || bytes.empty() || bytes.size() > size)
+			return 0;
+		const size_t patLen = bytes.size();
+		size_t firstFixed = 0;
+		while (firstFixed < patLen && bytes[firstFixed].wildcard)
+			++firstFixed;
+		if (firstFixed == patLen)
+			return reinterpret_cast<uintptr_t>(base);
+		const uint8_t anchor = bytes[firstFixed].value;
+		const auto& regions = getReadableRegions(base, size);
+		for (const auto& reg : regions) {
+			if (reg.size < patLen)
+				continue;
+			const uint8_t* searchStart = reg.start + firstFixed;
+			size_t searchLen = reg.size - patLen + 1;
+			while (searchLen > 0) {
+				const uint8_t* hit = reinterpret_cast<const uint8_t*>(std::memchr(searchStart, anchor, searchLen));
+				if (!hit)
+					break;
+				const uint8_t* cand = hit - firstFixed;
+				bool matched = true;
+				for (size_t j = 0; j < patLen; ++j) {
+					if (!bytes[j].wildcard && cand[j] != bytes[j].value) {
+						matched = false;
+						break;
+					}
+				}
+				if (matched)
+					return reinterpret_cast<uintptr_t>(cand);
+				size_t advance = static_cast<size_t>(hit - searchStart) + 1;
+				searchStart += advance;
+				searchLen -= advance;
+			}
 		}
 		return 0;
 	}

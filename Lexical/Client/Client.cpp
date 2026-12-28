@@ -4,6 +4,7 @@
 #include "../Utils/NetworkUtil.h"
 #include "../Utils/Logger.h"
 #include "../SDK/Signatures.hpp"
+#include "../SDK/World/EnttLookup.h"
 #include <cstring>
 #include <mutex>
 #include <queue>
@@ -24,7 +25,8 @@ struct alignas(8) McString {
 static_assert(sizeof(McString) == 32, "McString must match MSVC Release std::string ABI");
 
 using UcrtMallocFn = void* (__cdecl*)(size_t);
-using GuiDataAddMsgFn = void(__fastcall*)(GuiData*, void*, int);
+using UcrtFreeFn = void(__cdecl*)(void*);
+using GuiDataDisplayChatFn = __int64(__fastcall*)(GuiData*, const McString*, const McString*, short, char);
 
 static void initEmptyMcString(McString* dst) {
 	std::memset(dst, 0, sizeof(McString));
@@ -80,40 +82,24 @@ static std::string sanitizeUtf8Message(const std::string& input) {
 }
 
 static bool isValidGuiDataPtr(GuiData* gd) {
-	uintptr_t p = reinterpret_cast<uintptr_t>(gd);
-	return p >= 0x100000000ULL && p < 0x00007FFFFFFFFFFFULL && (p & 0x7) == 0;
-}
-
-static GuiDataAddMsgFn resolveGuiDataAddMsg() {
-	static bool resolved = false;
-	static GuiDataAddMsgFn fn = nullptr;
-	if (!resolved) {
-		resolved = true;
-		uintptr_t addr = Signatures::scanPattern(Signatures::Patterns::GuiData_addMessage);
-		fn = reinterpret_cast<GuiDataAddMsgFn>(addr);
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-		logF("[CHAT] GuiData::addMessage = %p", (void*)fn);
-#endif
-	}
-	return fn;
-}
-
-static bool callGuiDataAddMessageRaw(GuiDataAddMsgFn fn, GuiData* gd, const char* text, size_t len) {
-	if (!fn || !gd || !text || len == 0)
+	if (!EnttLookup::isReadableRange(reinterpret_cast<uintptr_t>(gd), 0x190))
 		return false;
-	alignas(16) uint8_t guiMsg[0x118]{};
-	*reinterpret_cast<int32_t*>(guiMsg + 0x00) = 0;
-	if (!initMcString(reinterpret_cast<McString*>(guiMsg + 0x08), text, len))
-		return false;
-	initEmptyMcString(reinterpret_cast<McString*>(guiMsg + 0x28));
-	initEmptyMcString(reinterpret_cast<McString*>(guiMsg + 0x50));
-	initEmptyMcString(reinterpret_cast<McString*>(guiMsg + 0x70));
-	initEmptyMcString(reinterpret_cast<McString*>(guiMsg + 0x90));
-	initEmptyMcString(reinterpret_cast<McString*>(guiMsg + 0xB0));
-	guiMsg[0xD0] = 0;
-	initEmptyMcString(reinterpret_cast<McString*>(guiMsg + 0xD8));
 	__try {
-		fn(gd, guiMsg, 1);
+		uintptr_t base = reinterpret_cast<uintptr_t>(gd);
+		uintptr_t ciPtr = *reinterpret_cast<uintptr_t*>(base + 0x98);
+		if (!EnttLookup::isValidPtr(ciPtr))
+			return false;
+		uintptr_t vecBegin = *reinterpret_cast<uintptr_t*>(base + 0x178);
+		uintptr_t vecEnd = *reinterpret_cast<uintptr_t*>(base + 0x180);
+		uintptr_t vecCap = *reinterpret_cast<uintptr_t*>(base + 0x188);
+		if (vecBegin == 0 && vecEnd == 0 && vecCap == 0)
+			return true;
+		if (!EnttLookup::isValidPtr(vecBegin) || !EnttLookup::isValidPtr(vecEnd) || !EnttLookup::isValidPtr(vecCap))
+			return false;
+		if (vecEnd < vecBegin || vecCap < vecEnd)
+			return false;
+		if (((vecEnd - vecBegin) % 0x118) != 0 || ((vecCap - vecBegin) % 0x118) != 0)
+			return false;
 		return true;
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {
@@ -121,14 +107,156 @@ static bool callGuiDataAddMessageRaw(GuiDataAddMsgFn fn, GuiData* gd, const char
 	}
 }
 
+static GuiDataDisplayChatFn resolveGuiDataDisplayChat() {
+	static bool resolved = false;
+	static GuiDataDisplayChatFn fn = nullptr;
+	if (!resolved) {
+		resolved = true;
+		uintptr_t addr = Signatures::scanPattern(Signatures::Patterns::GuiData_displayChatMessage);
+		fn = reinterpret_cast<GuiDataDisplayChatFn>(addr);
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		logF("[CHAT] GuiData::displayChatMessage = %p", (void*)fn);
+#endif
+	}
+	return fn;
+}
+
+struct alignas(8) OptMcString {
+	McString str;
+	uint8_t hasValue;
+	uint8_t pad[7];
+};
+
+static bool callGuiDataDisplayChatRaw(GuiDataDisplayChatFn fn, GuiData* gd, const char* text, size_t len) {
+	if (!fn || !isValidGuiDataPtr(gd) || !text || len == 0)
+		return false;
+	McString msg{};
+	OptMcString empty{};
+	if (!initMcString(&msg, text, len))
+		return false;
+	initEmptyMcString(&empty.str);
+	empty.hasValue = 0;
+	bool ok = false;
+	__try {
+		fn(gd, &msg, reinterpret_cast<const McString*>(&empty), 0, 0);
+		ok = true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		ok = false;
+	}
+	if (msg.cap >= 16 && msg.ptr) {
+		static UcrtFreeFn ucrtFree = reinterpret_cast<UcrtFreeFn>(GetProcAddress(GetModuleHandleA("ucrtbase.dll"), "free"));
+		if (ucrtFree)
+			ucrtFree(msg.ptr);
+	}
+	return ok;
+}
+
+struct GuiDataRef {
+	uint8_t* flagPtr;
+	volatile long* refBlock;
+	GuiData* ptr;
+};
+
+static bool tryAcquireRealGuiData(LocalPlayer* lp, GuiDataRef& outRef) {
+	outRef = {};
+	if (!lp || !EnttLookup::isReadableRange(reinterpret_cast<uintptr_t>(lp), 0xDB8))
+		return false;
+	__try {
+		uintptr_t iface = *reinterpret_cast<uintptr_t*>(reinterpret_cast<uintptr_t>(lp) + 0xDB0);
+		if (!EnttLookup::isReadableRange(iface, 0x10))
+			return false;
+		void** vt = *reinterpret_cast<void***>(iface);
+		if (!EnttLookup::isReadableRange(reinterpret_cast<uintptr_t>(vt), 0x5F8))
+			return false;
+		using get_gui_t = void(__fastcall*)(uintptr_t, GuiDataRef*);
+		get_gui_t fn = reinterpret_cast<get_gui_t>(vt[0x5F0 / 8]);
+		if (!fn)
+			return false;
+		fn(iface, &outRef);
+		if (!outRef.flagPtr || *outRef.flagPtr == 0 || !outRef.ptr)
+			return false;
+		return true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		outRef = {};
+		return false;
+	}
+}
+
+static void releaseRealGuiData(GuiDataRef& ref) {
+	if (!ref.refBlock)
+		return;
+	__try {
+		if (InterlockedDecrement(ref.refBlock + 2) == 0) {
+			void** vt = *reinterpret_cast<void***>(const_cast<long*>(ref.refBlock));
+			if (vt && vt[0]) {
+				using destroy_t = void(__fastcall*)(volatile long*);
+				reinterpret_cast<destroy_t>(vt[0])(ref.refBlock);
+			}
+			if (InterlockedDecrement(ref.refBlock + 3) == 0) {
+				if (vt && vt[1]) {
+					using del_t = void(__fastcall*)(volatile long*);
+					reinterpret_cast<del_t>(vt[1])(ref.refBlock);
+				}
+			}
+		}
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+	}
+	ref = {};
+}
+
 void Client::flushChatQueue() {
-	std::queue<std::string> local;
+	LocalPlayer* lp = Game::getLocalPlayer();
+	if (!lp)
+		return;
 	{
 		std::lock_guard<std::mutex> lock(g_chatQueueMutex);
 		if (g_chatQueue.empty())
 			return;
+	}
+	GuiDataDisplayChatFn fn = resolveGuiDataDisplayChat();
+	if (!fn)
+		return;
+	GuiDataRef gdRef{};
+	if (!tryAcquireRealGuiData(lp, gdRef)) {
+		releaseRealGuiData(gdRef);
+		return;
+	}
+	if (!isValidGuiDataPtr(gdRef.ptr)) {
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		static bool loggedInvalid = false;
+		if (!loggedInvalid && gdRef.ptr != nullptr) {
+			loggedInvalid = true;
+			uintptr_t base = reinterpret_cast<uintptr_t>(gdRef.ptr);
+			if (EnttLookup::isReadableRange(base, 0x190)) {
+				logF("[CHAT] realGuiData invalid: gd=%p ciField=%p vec=(%p,%p,%p)",
+					(void*)gdRef.ptr,
+					(void*)*reinterpret_cast<uintptr_t*>(base + 0x98),
+					(void*)*reinterpret_cast<uintptr_t*>(base + 0x178),
+					(void*)*reinterpret_cast<uintptr_t*>(base + 0x180),
+					(void*)*reinterpret_cast<uintptr_t*>(base + 0x188));
+			}
+		}
+#endif
+		releaseRealGuiData(gdRef);
+		return;
+	}
+	std::queue<std::string> local;
+	{
+		std::lock_guard<std::mutex> lock(g_chatQueueMutex);
 		std::swap(local, g_chatQueue);
 	}
+	while (!local.empty()) {
+		std::string msg = std::move(local.front());
+		local.pop();
+		bool ok = callGuiDataDisplayChatRaw(fn, gdRef.ptr, msg.c_str(), msg.size());
+#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
+		logF("[CHAT] displayChat ok=%d gd=%p text=%s", ok ? 1 : 0, (void*)gdRef.ptr, msg.c_str());
+#endif
+	}
+	releaseRealGuiData(gdRef);
 }
 
 void AddFont(const std::string& fontPath) {

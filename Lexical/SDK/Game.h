@@ -13,6 +13,7 @@
 
 namespace Game {
 	extern ClientInstance* clientInstance;
+	extern GameMode* liveGameMode;
 	inline ClientInstance* getClientInstance() { return clientInstance; }
 	extern void* keyMapPtr;
 	extern void* keyMousePtr;

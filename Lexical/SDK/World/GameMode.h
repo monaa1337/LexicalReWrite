@@ -32,13 +32,26 @@ public:
     virtual __int64 getPickRange(InputMode const& a1, bool a2); // 10
     virtual __int64 useItem(class ItemStack& a1); // 11
     virtual __int64 useItemOn(ItemStack& a1, Vec3<int> const& a2, unsigned char a3, Vec3<float> const& a4, class Block const* a5); // 12
-    virtual __int64 interact(Actor* a1, Vec3<float> const& a2); // 13
-    virtual __int64 attack(Actor*); // 14
-    virtual __int64 releaseUsingItem(); // 15
-    virtual void setTrialMode(bool a1); // 16
-    virtual void isInTrialMode(); // 17
-    virtual __int64 registerUpsellScreenCallback(std::function<void> a3); // 18
+    virtual __int64 _vt13(); // 13
+    virtual __int64 interact(Actor* a1, Vec3<float> const& a2); // 14
+    virtual __int64 attack(Actor*); // 15
+    virtual __int64 releaseUsingItem(); // 16
+    virtual void setTrialMode(bool a1); // 17
+    virtual void isInTrialMode(); // 18
+    virtual __int64 registerUpsellScreenCallback(std::function<void> a3); // 19
 public:
+	bool attackAt(Actor* target, const Vec3<float>& hitPos) {
+		if (!target)
+			return false;
+		using attack_t = bool(__fastcall*)(GameMode*, Actor*, const Vec3<float>*);
+		void** vt = *reinterpret_cast<void***>(this);
+		if (!vt)
+			return false;
+		attack_t fn = reinterpret_cast<attack_t>(vt[Offsets::GameMode::vtAttack]);
+		if (!fn)
+			return false;
+		return fn(this, target, &hitPos);
+	}
 	bool baseUseItem(ItemStack* item) {
 		if (!item)
 			return false;

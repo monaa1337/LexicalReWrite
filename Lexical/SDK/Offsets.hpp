@@ -139,9 +139,9 @@ namespace Offsets {
 		inline constexpr unsigned int vtGetPickRange = 10;
 		inline constexpr unsigned int vtUseItem = 11;
 		inline constexpr unsigned int vtUseItemOn = 12;
-		inline constexpr unsigned int vtInteract = 13;
-		inline constexpr unsigned int vtAttack = 14;
-		inline constexpr unsigned int vtReleaseUsingItem = 15;
+		inline constexpr unsigned int vtInteract = 14;
+		inline constexpr unsigned int vtAttack = 15;
+		inline constexpr unsigned int vtReleaseUsingItem = 16;
 	}
 
 	namespace StateVectorComponent {

@@ -2,6 +2,7 @@
 #include "../Client/Client.h"
 
 ClientInstance* Game::clientInstance = nullptr;
+GameMode* Game::liveGameMode = nullptr;
 void* Game::keyMapPtr = nullptr;
 void* Game::keyMousePtr = nullptr;
 bool Game::keys[256] = {};

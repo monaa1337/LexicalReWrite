@@ -9,20 +9,22 @@
 #endif
 
 static void markCallTargets(HMODULE module) {
+    if (!module)
+        return;
     IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)module;
     IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)((BYTE*)module + dos->e_lfanew);
     IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+    std::vector<CFG_CALL_TARGET_INFO> infos;
     for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++) {
         if (!(section[i].Characteristics & IMAGE_SCN_MEM_EXECUTE))
             continue;
         BYTE* base = (BYTE*)module + section[i].VirtualAddress;
         SIZE_T size = section[i].Misc.VirtualSize;
-        std::vector<CFG_CALL_TARGET_INFO> infos;
-        for (SIZE_T offset = 0; offset < size; offset += 16) {
-            CFG_CALL_TARGET_INFO info = {};
-            info.Offset = offset;
-            info.Flags = CFG_CALL_TARGET_VALID;
-            infos.push_back(info);
+        size_t count = (size + 15) / 16;
+        infos.resize(count);
+        for (size_t idx = 0; idx < count; idx++) {
+            infos[idx].Offset = idx * 16;
+            infos[idx].Flags = CFG_CALL_TARGET_VALID;
         }
         SetProcessValidCallTargets(GetCurrentProcess(), base, size, (ULONG)infos.size(), infos.data());
     }
@@ -39,6 +41,7 @@ void setWindowTitle(const std::wstring& title) {
 }
 
 DWORD WINAPI initClient(LPVOID lpParameter) {
+    markCallTargets((HMODULE)lpParameter);
 #if defined(_DEBUG) || defined(LEXICAL_DEBUG)
     AllocConsole();
     FILE* fOut = nullptr;
@@ -73,7 +76,7 @@ DWORD WINAPI initClient(LPVOID lpParameter) {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
     switch (ul_reason_for_call) {
     case DLL_PROCESS_ATTACH:
-        markCallTargets(hModule);
+        DisableThreadLibraryCalls(hModule);
         CreateThread(0, 0, (LPTHREAD_START_ROUTINE)initClient, hModule, 0, 0);
         break;
     case DLL_PROCESS_DETACH:

@@ -14,7 +14,7 @@ private:
 	bool includeMobs = false;
 
 	std::vector<Actor*> targetList;
-	int oTick = INT_MAX;
+	int oTick = 0;
 	bool shouldRot = false;
 	Vec2<float> rotationAngle;
 	static bool sortByDist(Actor* a1, Actor* a2);

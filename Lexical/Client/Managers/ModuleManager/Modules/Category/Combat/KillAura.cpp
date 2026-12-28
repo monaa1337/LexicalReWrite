@@ -25,13 +25,13 @@ std::string KillAura::getModeText() {
 
 void KillAura::onDisable() {
 	targetList.clear();
-	oTick = INT_MAX;
+	oTick = 0;
 	shouldRot = false;
 }
 
 void KillAura::onEnable() {
 	targetList.clear();
-	oTick = INT_MAX;
+	oTick = 0;
 	shouldRot = false;
 }
 
@@ -65,17 +65,56 @@ int KillAura::getBestWeaponSlot(Actor* target) {
 	return bestSlot;
 }
 
-static void safeAttackActor(LocalPlayer* localPlayer, Actor* target) {
-	if (!localPlayer || !target)
-		return;
-	GameMode* gm = localPlayer->resolveGameMode();
-	if (!gm || reinterpret_cast<uintptr_t>(gm) < 0x10000ULL)
-		return;
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-	logF("[KillAura] attack target=%p gm=%p", (void*)target, (void*)gm);
-#endif
+static bool isValidEntityForAttack(LocalPlayer* localPlayer, Actor* target) {
+	if (!localPlayer || !target || target == localPlayer)
+		return false;
+	if (!EnttLookup::isReadableRange(reinterpret_cast<uintptr_t>(target), Offsets::Actor::stateVector + sizeof(uintptr_t)))
+		return false;
+	static uintptr_t mcBase = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 	__try {
-		gm->attack(target);
+		uintptr_t vt = *reinterpret_cast<uintptr_t*>(target);
+		if (!mcBase || vt < mcBase || vt >= (mcBase + 0x16000000))
+			return false;
+		if (target->level != localPlayer->level)
+			return false;
+		return target->getStateVectorComponent() != nullptr;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+static GameMode* getActiveGameMode(LocalPlayer* localPlayer) {
+	if (!localPlayer)
+		return nullptr;
+	static LocalPlayer* lastLp = nullptr;
+	if (localPlayer != lastLp) {
+		lastLp = localPlayer;
+		Game::liveGameMode = nullptr;
+	}
+	GameMode* gm = Game::liveGameMode;
+	if (gm && EnttLookup::isReadableRange(reinterpret_cast<uintptr_t>(gm), 0x18)) {
+		__try {
+			if (gm->player == localPlayer)
+				return gm;
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER) {
+		}
+	}
+	return localPlayer->resolveGameMode();
+}
+
+static void safeAttackActor(LocalPlayer* localPlayer, Actor* target) {
+	if (!isValidEntityForAttack(localPlayer, target))
+		return;
+	GameMode* gm = getActiveGameMode(localPlayer);
+	if (!gm || !EnttLookup::isReadableRange(reinterpret_cast<uintptr_t>(gm), 0x18))
+		return;
+	__try {
+		if (gm->player != localPlayer)
+			return;
+		Vec3<float> hitPos = target->getPos();
+		gm->attackAt(target, hitPos);
 		localPlayer->swing();
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) {
@@ -84,7 +123,7 @@ static void safeAttackActor(LocalPlayer* localPlayer, Actor* target) {
 
 void KillAura::Attack(Actor* target) {
 	LocalPlayer* localPlayer = Game::getLocalPlayer();
-	if (!localPlayer || !target || !localPlayer->resolveGameMode())
+	if (!localPlayer || !target || !getActiveGameMode(localPlayer))
 		return;
 	if (rand() % 100 < hitChance) {
 		safeAttackActor(localPlayer, target);
@@ -103,22 +142,10 @@ void KillAura::onNormalTick(LocalPlayer* localPlayer) {
 	if (!localPlayer || !Game::clientInstance)
 		return;
 	Level* level = localPlayer->level;
-	GameMode* gm = localPlayer->resolveGameMode();
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-	static int diagTick = 0;
-	static size_t lastTargetCount = SIZE_MAX;
-	diagTick++;
-#endif
+	GameMode* gm = getActiveGameMode(localPlayer);
 	if (!level || !gm) {
 		targetList.clear();
 		shouldRot = false;
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-		if (diagTick >= 60 || lastTargetCount != 0) {
-			diagTick = 0;
-			lastTargetCount = 0;
-			logF("[KillAura] lp=%p lvl=%p gm=%p actors=%zu targets=%zu oTick=%d interval=%d", (void*)localPlayer, (void*)level, (void*)gm, (size_t)0, (size_t)0, oTick, interval);
-		}
-#endif
 		return;
 	}
 	BlockSource* region = Game::clientInstance->getRegion();
@@ -146,14 +173,6 @@ void KillAura::onNormalTick(LocalPlayer* localPlayer) {
 		if ((dx * dx + dy * dy + dz * dz) <= (checkRange * checkRange))
 			targetList.push_back(entity);
 	}
-
-#if defined(_DEBUG) || defined(LEXICAL_DEBUG)
-	if (diagTick >= 60 || targetList.size() != lastTargetCount) {
-		diagTick = 0;
-		lastTargetCount = targetList.size();
-		logF("[KillAura] lp=%p lvl=%p gm=%p actors=%zu targets=%zu oTick=%d interval=%d", (void*)localPlayer, (void*)level, (void*)gm, actors.size(), targetList.size(), oTick, interval);
-	}
-#endif
 
 	if (targetList.empty()) {
 		shouldRot = false;
